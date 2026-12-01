@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acaoDaTecla } from "../src/typelead/web/js/atalhos.js";
-import { Pratica, Sequencia, falaEm, fita, proximaQueFalta, relogio } from "../src/typelead/web/js/pratica.js";
+import { Pratica, Sequencia, falaEm, fita, proximaQueFalta, relogio, trechoParaOuvir } from "../src/typelead/web/js/pratica.js";
 
 const falas = [
   { inicio: 1, fim: 3, texto: "The kettle is on." },
@@ -153,4 +153,28 @@ test("a próxima fala que falta dá a volta", () => {
   assert.equal(proximaQueFalta(marcadas, 0), 2);
   assert.equal(proximaQueFalta(marcadas, 2), 0);
   assert.equal(proximaQueFalta([{ acertada: true }]), -1);
+});
+
+test("pulando o que fica entre as falas, toca só a fala", () => {
+  assert.deepEqual(trechoParaOuvir(falas, 2, { anterior: 1 }), { inicio: 9, fim: 10 });
+  assert.deepEqual(trechoParaOuvir(falas, 2, { entre: "pular", anterior: 1 }), { inicio: 9, fim: 10 });
+});
+
+test("mostrando o que fica entre as falas, a próxima começa onde a anterior terminou", () => {
+  assert.deepEqual(trechoParaOuvir(falas, 2, { entre: "mostrar", anterior: 1 }), { inicio: 5, fim: 10 });
+});
+
+test("ouvir de novo, voltar ou saltar toca só a fala, mesmo mostrando o que fica entre elas", () => {
+  assert.deepEqual(trechoParaOuvir(falas, 2, { entre: "mostrar", anterior: 2 }), { inicio: 9, fim: 10 });
+  assert.deepEqual(trechoParaOuvir(falas, 1, { entre: "mostrar", anterior: 2 }), { inicio: 3, fim: 5 });
+  assert.deepEqual(trechoParaOuvir(falas, 2, { entre: "mostrar", anterior: 0 }), { inicio: 9, fim: 10 });
+  assert.deepEqual(trechoParaOuvir(falas, 0, { entre: "mostrar" }), { inicio: 1, fim: 3 });
+});
+
+test("falas que se sobrepõem não fazem a próxima começar depois do próprio início", () => {
+  const sobrepostas = [
+    { inicio: 0, fim: 4, texto: "a" },
+    { inicio: 3, fim: 6, texto: "b" },
+  ];
+  assert.deepEqual(trechoParaOuvir(sobrepostas, 1, { entre: "mostrar", anterior: 0 }), { inicio: 3, fim: 6 });
 });

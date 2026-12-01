@@ -109,6 +109,20 @@ export function proximaQueFalta(falas, depoisDe = -1) {
   return -1;
 }
 
+export const ENTRE_AS_FALAS = ["pular", "mostrar"];
+
+/**
+ * O trecho do vídeo a tocar para a fala `indice`. Com `entre` em "mostrar" e vindo
+ * da fala imediatamente anterior, começa onde ela terminou: a cena sem fala no meio
+ * dá o contexto. Num salto, ou ao ouvir de novo (`anterior` igual a `indice`), toca
+ * só a fala.
+ */
+export function trechoParaOuvir(falas, indice, { entre = "pular", anterior } = {}) {
+  const { inicio, fim } = falas[indice];
+  if (entre !== "mostrar" || anterior !== indice - 1) return { inicio, fim };
+  return { inicio: Math.min(inicio, falas[anterior].fim), fim };
+}
+
 /** A fala que está no ar neste instante ou, entre duas, a próxima. */
 export function falaEm(falas, instante) {
   const achada = falas.findIndex((fala) => fala.fim > instante);

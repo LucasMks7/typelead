@@ -11,7 +11,17 @@ import { Gravacao, pedirSomDaAba } from "./gravador.js";
 import { escreverLetreiro, mostrarRecentes, mostrarResumo, mostrarSemana } from "./inicio.js";
 import { Lacunas, escolherOcultas } from "./lacunas.js";
 import { Player } from "./player.js";
-import { Pratica, Sequencia, duracaoDaFita, falaEm, fita, proximaQueFalta, relogio } from "./pratica.js";
+import {
+  ENTRE_AS_FALAS,
+  Pratica,
+  Sequencia,
+  duracaoDaFita,
+  falaEm,
+  fita,
+  proximaQueFalta,
+  relogio,
+  trechoParaOuvir,
+} from "./pratica.js";
 import { tocar } from "./sons.js";
 
 const ORIGENS = {
@@ -398,9 +408,10 @@ function placar(resposta, mostrada) {
 
 let vezDeOuvir = 0;
 
-async function ouvir() {
+/** `anterior`: a fala de onde a pessoa veio; sem ela, ouve de novo a atual. */
+async function ouvir(anterior = pratica.indice) {
   const { indice } = pratica;
-  const { inicio, fim } = pratica.fala;
+  const { inicio, fim } = trechoParaOuvir(pratica.falas, indice, { entre: escolhido("entre"), anterior });
   vezDeOuvir += 1;
   const vez = vezDeOuvir;
   avisar("");
@@ -428,7 +439,7 @@ function acompanhar(vez) {
 const ACOES = {
   voltar: () => mudar(() => pratica.voltar()),
   avancar: () => mudar(() => pratica.avancar()),
-  repetir: ouvir,
+  repetir: () => ouvir(),
   mostrar: () => {
     pratica.mostrar(!pratica.mostrada);
     const resposta = respostaAtual();
@@ -568,6 +579,7 @@ function chegarAoFim() {
 
 /** Muda de fala e já toca a nova. */
 function mudar(movimento) {
+  const anterior = pratica.indice;
   if (!movimento()) return;
   const { id } = video;
   const posicao = pratica.indice;
@@ -576,7 +588,7 @@ function mudar(movimento) {
   mostrarTraducao();
   atualizar();
   $("digitado").focus();
-  ouvir();
+  ouvir(anterior);
 }
 
 // Ligações
@@ -653,9 +665,9 @@ function anunciarSePuder() {
 let comMouse = false;
 document.addEventListener("pointerdown", () => (comMouse = true), true);
 document.addEventListener("keydown", () => (comMouse = false), true);
-for (const opcao of [...escolhas("modo"), ...escolhas("quando")]) opcao.addEventListener("change", mudarPreferencia);
+for (const opcao of [...escolhas("modo"), ...escolhas("quando"), ...escolhas("entre")]) opcao.addEventListener("change", mudarPreferencia);
 for (const opcao of escolhas("nivel")) opcao.addEventListener("change", mudarNivel);
-for (const nome of ["modo", "nivel", "quando", "velocidade"]) {
+for (const nome of ["modo", "nivel", "quando", "velocidade", "entre"]) {
   for (const opcao of escolhas(nome)) {
     // O clique no rótulo só passa o foco à opção depois do "change".
     opcao.addEventListener("click", () => comMouse && pratica && $("digitado").focus());
@@ -726,7 +738,7 @@ function guardado(nome) {
   }
 }
 
-const aceitos = { modo: Object.keys(MODOS), nivel: ["iniciante", "intermediario", "avancado"], quando: QUANDO_CORRIGIR };
+const aceitos = { modo: Object.keys(MODOS), nivel: ["iniciante", "intermediario", "avancado"], quando: QUANDO_CORRIGIR, entre: ENTRE_AS_FALAS };
 for (const [nome, valores] of Object.entries(aceitos)) {
   if (valores.includes(guardado(nome))) escolher(nome, guardado(nome));
 }
