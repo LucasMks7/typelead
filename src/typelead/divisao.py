@@ -21,6 +21,10 @@ SILENCIO_QUE_SEPARA = 2.5
 # palavras têm erro de décimos, e o gravador atrasa perto de 90 ms.
 MARGEM = 0.15
 MARGEM_MINIMA = 0.05
+# A legenda automática só diz onde cada palavra começa. Num intervalo maior que a
+# palavra, o som pode estar no fim dele, colado na seguinte; o trecho então segue
+# pelo silêncio até perto dela, para nenhuma palavra escrita ficar sem som.
+FOLGA_DO_FIM = 1.0
 
 FIM_DE_FRASE = (".", "!", "?", "…")
 FIM_DE_PARTE = (",", ";", ":", "—", "–")
@@ -169,15 +173,16 @@ def _montar(itens: list[_Item]) -> Fala:
 
 
 def _com_margens(falas: list[Fala]) -> list[Fala]:
-    """Estica cada trecho até a metade do silêncio vizinho, sem passar da margem."""
+    """Começa um pouco antes da fala e termina perto da seguinte, até a folga."""
     prontas = []
     for i, fala in enumerate(falas):
         antes = fala.inicio - falas[i - 1].fim if i else fala.inicio
         depois = falas[i + 1].inicio - fala.fim if i + 1 < len(falas) else MARGEM * 2
+        folga = min(FOLGA_DO_FIM, depois - MARGEM_MINIMA)
         prontas.append(
             Fala(
                 max(0.0, fala.inicio - _margem(antes)),
-                fala.fim + _margem(depois),
+                fala.fim + max(_margem(depois), folga),
                 fala.texto,
                 fala.palavras,
                 fala.troca,

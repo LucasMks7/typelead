@@ -82,18 +82,29 @@ def test_fala_enorme_sem_tempo_por_palavra_ainda_e_dividida():
     assert max(len(t.split()) for t in textos(dividir([Fala(0, 12, texto)]))) <= 18
 
 
-def test_margem_usa_o_silencio_vizinho_sem_invadir():
+def test_o_fim_vai_ate_perto_da_proxima_palavra():
     primeira, segunda = dividir([falada("The kettle is on now."), falada("It is still raining out.", 1.7)])
     # As palavras vão de 0 a 1,5 e de 1,7 em diante: 0,2 s de silêncio.
     assert primeira.inicio == 0
-    assert primeira.fim == pytest.approx(1.6)
+    assert primeira.fim == pytest.approx(1.65)
     assert segunda.inicio == pytest.approx(1.6)
 
 
-def test_a_margem_e_limitada_em_um_silencio_grande():
+def test_a_folga_e_limitada_em_um_silencio_grande():
     primeira, segunda = dividir([falada("The kettle is on now."), falada("It is still raining out.", 10)])
-    assert primeira.fim == pytest.approx(1.65)
+    assert primeira.fim == pytest.approx(2.5)
     assert segunda.inicio == pytest.approx(9.85)
+
+
+def test_palavra_da_legenda_automatica_no_fim_do_intervalo_ainda_toca():
+    # Caso real (sNAbnnHKZFE): o YouTube põe "guys" em 80,66 e a próxima palavra em
+    # 81,89, mas "guys" é dita colada nela. O trecho precisa chegar até lá.
+    antes = falada("what the magic tricks specifically those involving fire magic tricks", 76.66, 0.4)
+    guys = Fala(80.66, 81.25, "guys", (Palavra("guys", 80.66, 81.25),))
+    depois = falada("interventions are supposed to help people not attack every little", 81.89)
+    primeira = dividir([antes, guys, depois])[0]
+    assert primeira.texto.endswith("guys")
+    assert primeira.fim == pytest.approx(81.84)
 
 
 def test_sem_silencio_a_margem_minima_sobrepoe_um_pouco():
