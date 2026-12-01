@@ -300,6 +300,17 @@ def test_video_salvo_abre_sem_consultar_o_youtube(pasta):
     assert len(vezes) == 2
 
 
+def test_marca_a_legenda_errada(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    assert fala["legenda_errada"] is False and fala["feita"] is False
+    caminho = f"/api/falas/{fala['id']}/legenda-errada"
+    assert cliente.put(caminho, json={"errada": True}).status_code == 204
+    assert cliente.post("/api/videos", json=LINK).json()["falas"][0]["legenda_errada"] is True
+    assert cliente.put("/api/falas/999/legenda-errada", json={"errada": True}).status_code == 404
+    assert cliente.put(caminho, json={}).status_code == 422
+
+
 def test_continua_de_onde_parou(pasta):
     cliente = com_busca(pasta, ACHADO)
     cliente.post("/api/videos", json=LINK)

@@ -124,7 +124,23 @@ MIGRACOES = (
         criada_em TEXT NOT NULL
     );
     """,
+    """
+    -- Marcada pela pessoa quando o texto não é o que se ouve: sai do total e do
+    -- banco de palavras.
+    ALTER TABLE falas ADD COLUMN legenda_errada INTEGER NOT NULL DEFAULT 0;
+    """,
 )
+
+# Feita: acertada, com ou sem o texto à mostra, ou tentada até ver a resposta.
+# Acertada: sem ajuda. Valem para uma linha de `falas`.
+FEITA = """
+    EXISTS (
+        SELECT 1 FROM tentativas
+        WHERE fala_id = falas.id
+          AND (acertou OR rodada IN (SELECT rodada FROM desistencias))
+    )
+"""
+ACERTADA = "EXISTS (SELECT 1 FROM tentativas WHERE fala_id = falas.id AND acertou AND NOT com_ajuda)"
 
 # Como foi cada palavra em cada rodada: uma linha por erro que conta e por acerto
 # sem ajuda. Digitação não é falta de palavra. "Não sei dizer" só conta se a pessoa
@@ -139,6 +155,7 @@ OCORRENCIAS = f"""
                ROW_NUMBER() OVER (PARTITION BY rodada, posicao ORDER BY itens.id DESC) AS do_fim
         FROM itens JOIN tentativas ON tentativas.id = tentativa_id
         WHERE tipo IN ('trocada', 'faltou') AND forma GLOB '*[a-z]*'
+          AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
     ),
     erros AS (
         SELECT * FROM ultimos_erros
@@ -159,10 +176,12 @@ OCORRENCIAS = f"""
         SELECT forma, rodada, 0, criada_em
         FROM itens JOIN tentativas ON tentativas.id = tentativa_id
         WHERE tipo = 'certa' AND NOT com_ajuda AND forma GLOB '*[a-z]*'
+          AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
           -- No texto livre, um item pode valer por duas palavras: "going to".
           AND NOT (modo = 'livre' AND instr(esperada, ' '))
         UNION ALL
         SELECT forma, 'revisao ' || id, nota = 1, criada_em FROM revisoes
+        WHERE fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
     ),
     por_rodada AS (
         SELECT forma, rodada, MAX(errou) AS errou, MAX(criada_em) AS quando
@@ -310,12 +329,9 @@ class Banco:
                 return None
             conexao.execute("UPDATE videos SET aberto_em = ? WHERE id = ?", (_agora(), identificador))
             falas = conexao.execute(
-                """
-                SELECT falas.id, inicio, fim, falas.texto, traducao,
-                       EXISTS (
-                           SELECT 1 FROM tentativas
-                           WHERE fala_id = falas.id AND acertou AND NOT com_ajuda
-                       ) AS acertada
+                f"""
+                SELECT falas.id, inicio, fim, falas.texto, traducao, legenda_errada,
+                       {ACERTADA} AS acertada, {FEITA} AS feita
                 FROM falas
                 WHERE video_id = ? AND versao = ?
                 ORDER BY ordem
@@ -330,21 +346,24 @@ class Banco:
             "incorporavel": bool(video["incorporavel"]),
             "origem": video["origem"],
             "posicao": video["posicao"],
-            "falas": [dict(fala) | {"acertada": bool(fala["acertada"])} for fala in falas],
+            "falas": [
+                dict(fala)
+                | {campo: bool(fala[campo]) for campo in ("acertada", "feita", "legenda_errada")}
+                for fala in falas
+            ],
         }
 
     def recentes(self, limite: int = 12) -> list[dict]:
         """Os últimos vídeos abertos, com o andamento de cada um."""
         with self._usar() as conexao:
             linhas = conexao.execute(
-                """
+                f"""
                 SELECT videos.id, titulo, canal, videos.duracao, posicao, aberto_em,
-                       COUNT(DISTINCT falas.id) AS total,
-                       COUNT(DISTINCT tentativas.fala_id) AS acertadas
+                       SUM(NOT legenda_errada) AS total,
+                       SUM(NOT legenda_errada AND {FEITA}) AS feitas,
+                       SUM(NOT legenda_errada AND {ACERTADA}) AS acertadas
                 FROM videos
                 JOIN falas ON falas.video_id = videos.id AND falas.versao = videos.versao
-                LEFT JOIN tentativas
-                    ON tentativas.fala_id = falas.id AND tentativas.acertou AND NOT tentativas.com_ajuda
                 GROUP BY videos.id
                 ORDER BY aberto_em DESC
                 LIMIT ?
@@ -352,6 +371,13 @@ class Banco:
                 (limite,),
             ).fetchall()
         return [dict(linha) for linha in linhas]
+
+    def marcar_legenda_errada(self, numero: int, errada: bool) -> bool:
+        """Devolve se a fala existe."""
+        with self._usar() as conexao:
+            return (
+                conexao.execute("UPDATE falas SET legenda_errada = ? WHERE id = ?", (errada, numero)).rowcount > 0
+            )
 
     def marcar_posicao(self, identificador: str, posicao: int) -> bool:
         """Devolve se o vídeo existe."""

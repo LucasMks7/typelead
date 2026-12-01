@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { acaoDaTecla } from "../src/typelead/web/js/atalhos.js";
-import { Pratica, Sequencia, falaEm, fita, proximaQueFalta, relogio, trechoParaOuvir } from "../src/typelead/web/js/pratica.js";
+import {
+  Pratica,
+  Sequencia,
+  andamento,
+  falaEm,
+  fita,
+  proximaQueFalta,
+  relogio,
+  trechoParaOuvir,
+} from "../src/typelead/web/js/pratica.js";
 
 const falas = [
   { inicio: 1, fim: 3, texto: "The kettle is on." },
@@ -177,4 +186,30 @@ test("falas que se sobrepõem não fazem a próxima começar depois do próprio 
     { inicio: 3, fim: 6, texto: "b" },
   ];
   assert.deepEqual(trechoParaOuvir(sobrepostas, 1, { entre: "mostrar", anterior: 0 }), { inicio: 3, fim: 6 });
+});
+
+test("a próxima que falta pula as feitas e as de legenda errada", () => {
+  const marcadas = [{ feita: true }, { legenda_errada: true }, {}, { acertada: true }];
+  assert.equal(proximaQueFalta(marcadas), 2);
+  assert.equal(proximaQueFalta(marcadas, 2), 2);
+  assert.equal(proximaQueFalta([{ feita: true }, { legenda_errada: true }]), -1);
+});
+
+test("o andamento conta feitas e certas sem as de legenda errada", () => {
+  const marcadas = [{ feita: true, acertada: true }, { feita: true }, { legenda_errada: true, feita: true }, {}];
+  assert.deepEqual(andamento(marcadas), { total: 3, feitas: 2, acertadas: 1 });
+});
+
+test("avançar e voltar passam por cima da legenda errada, e as pontas levam isso em conta", () => {
+  const com = [falas[0], { ...falas[1], legenda_errada: true }, falas[2], { inicio: 11, fim: 12, texto: "Bye.", legenda_errada: true }];
+  const p = new Pratica(com);
+  assert.equal(p.avancar(), true);
+  assert.equal(p.indice, 2);
+  assert.ok(p.ultima);
+  assert.equal(p.avancar(), false);
+  assert.equal(p.voltar(), true);
+  assert.equal(p.indice, 0);
+  assert.ok(p.primeira);
+  // Pela fita, a fala marcada ainda pode ser aberta.
+  assert.equal(p.irPara(1), true);
 });

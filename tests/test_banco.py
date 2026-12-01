@@ -81,6 +81,32 @@ def test_fala_acertada_sem_ajuda(banco):
     assert [f["acertada"] for f in banco.abrir_video("abcdefghijk")["falas"]] == [True, False]
 
 
+def test_feita_conta_acerto_com_ajuda_e_resposta_vista_depois_de_tentar(banco):
+    salvar(banco, falas=FALAS + [Fala(4, 6, "Sugar."), Fala(6, 8, "Milk.")])
+    com_ajuda, desistiu, so_errou, sem_tentar = ids(banco)
+    banco.salvar_tentativa(tentativa(com_ajuda, "certa", com_ajuda=True, rodada="a"))
+    banco.salvar_tentativa(tentativa(desistiu, "trocada", rodada="b"))
+    banco.desistir("b", Desistencia(1, 1.0, False))
+    banco.salvar_tentativa(tentativa(so_errou, "trocada", rodada="c"))
+    falas = banco.abrir_video("abcdefghijk")["falas"]
+    assert [(f["feita"], f["acertada"]) for f in falas] == [(True, False), (True, False), (False, False), (False, False)]
+    (video,) = banco.recentes()
+    assert (video["feitas"], video["acertadas"], video["total"]) == (2, 0, 4)
+
+
+def test_fala_com_legenda_errada_sai_do_total(banco):
+    salvar(banco)
+    primeira, segunda = ids(banco)
+    banco.salvar_tentativa(tentativa(primeira, "certa"))
+    assert banco.marcar_legenda_errada(segunda, True)
+    assert [f["legenda_errada"] for f in banco.abrir_video("abcdefghijk")["falas"]] == [False, True]
+    (video,) = banco.recentes()
+    assert (video["feitas"], video["acertadas"], video["total"]) == (1, 1, 1)
+    assert banco.marcar_legenda_errada(segunda, False)
+    assert banco.recentes()[0]["total"] == 2
+    assert not banco.marcar_legenda_errada(999, True)
+
+
 def test_tentativa_sem_palavra_nao_e_acerto(banco):
     assert not tentativa(1).acertou
 
@@ -124,7 +150,10 @@ def test_recentes_do_mais_novo_ao_mais_antigo_com_o_andamento(banco):
     banco.salvar_tentativa(tentativa(primeira, "certa"))
     banco.salvar_tentativa(tentativa(primeira, "certa"))
     recentes = banco.recentes()
-    assert [(v["titulo"], v["acertadas"], v["total"]) for v in recentes] == [("A", 1, 2), ("B", 0, 2)]
+    assert [(v["titulo"], v["feitas"], v["acertadas"], v["total"]) for v in recentes] == [
+        ("A", 1, 1, 2),
+        ("B", 0, 0, 2),
+    ]
     assert len(banco.recentes(1)) == 1
 
 

@@ -116,6 +116,15 @@ def test_acerto_de_primeira_nao_entra_na_lista_mas_conta(banco):
     assert banco.situacoes() == {"kettle": CONHECIDA}
 
 
+def test_fala_com_legenda_errada_nao_entra_no_banco_de_palavras(banco):
+    praticar(banco, "castle", "kettle")
+    banco.marcar_legenda_errada(1, True)
+    assert banco.palavras() == []
+    assert banco.situacoes() == {}
+    banco.marcar_legenda_errada(1, False)
+    assert banco.palavras()[0]["forma"] == "kettle"
+
+
 def test_acerto_com_ajuda_nao_conta(banco):
     praticar(banco, "kettle", com_ajuda=True)
     assert banco.situacoes() == {}

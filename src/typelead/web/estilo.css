@@ -1087,8 +1087,19 @@ progress {
   background: color-mix(in srgb, var(--tinta-fraca) 80%, var(--fundo));
 }
 
+.fita button[data-feita]::before {
+  background: color-mix(in srgb, var(--certo) 45%, var(--fundo));
+}
+
 .fita button[data-acertada]::before {
   background: var(--certo);
+}
+
+/* Fora da conta: só o contorno, tracejado. */
+.fita button[data-errada]::before {
+  background: transparent;
+  outline: 1px dashed var(--tinta-fraca);
+  outline-offset: -1px;
 }
 
 /* A atual se distingue pela altura, e não só pela cor. */

@@ -57,19 +57,19 @@ export function mostrarSemana({ semana, dias_seguidos: seguidos }) {
 export function mostrarRecentes(videos) {
   $("continuar").hidden = videos.length === 0;
   $("lista").replaceChildren(
-    ...videos.map(({ id, titulo, canal, acertadas, total }) => {
+    ...videos.map(({ id, titulo, canal, feitas, acertadas, total }) => {
       const item = criar("li");
       const ir = criar("a", "", { href: `?v=${id}`, className: "cartao" });
       const capa = criar("span", "", { className: "capa" });
       capa.append(criar("img", "", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 320, height: 180 }));
       const barra = criar("span", "", { className: "parte", ariaHidden: "true" });
-      barra.style.setProperty("--parte", total ? acertadas / total : 0);
+      barra.style.setProperty("--parte", total ? feitas / total : 0);
       capa.append(barra);
       ir.append(
         capa,
         criar("strong", titulo),
         criar("span", canal, { className: "canal" }),
-        criar("span", `${acertadas} de ${total} falas certas`, { className: "andamento" }),
+        criar("span", `${feitas} de ${total} falas feitas · ${acertadas} sem ajuda`, { className: "andamento" }),
       );
       item.append(ir);
       return item;

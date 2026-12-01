@@ -38,11 +38,19 @@ export class Pratica {
   }
 
   get primeira() {
-    return this.#indice === 0;
+    return this.#vizinha(-1) === -1;
   }
 
   get ultima() {
-    return this.#indice === this.#falas.length - 1;
+    return this.#vizinha(1) === -1;
+  }
+
+  /** A próxima fala nesta direção que não foi marcada com legenda errada; -1 se não há. */
+  #vizinha(passo) {
+    for (let i = this.#indice + passo; i >= 0 && i < this.#falas.length; i += passo) {
+      if (!this.#falas[i].legenda_errada) return i;
+    }
+    return -1;
   }
 
   get quantasPalavras() {
@@ -58,12 +66,13 @@ export class Pratica {
     return true;
   }
 
+  /** Avançar e voltar passam por cima das falas com legenda errada; a fita ainda as alcança. */
   avancar() {
-    return this.irPara(this.#indice + 1);
+    return !this.ultima && this.irPara(this.#vizinha(1));
   }
 
   voltar() {
-    return this.irPara(this.#indice - 1);
+    return !this.primeira && this.irPara(this.#vizinha(-1));
   }
 
   mostrar(sim = true) {
@@ -100,13 +109,25 @@ export class Sequencia {
   }
 }
 
-/** A próxima fala ainda não acertada, dando a volta; -1 se não falta nenhuma. */
+const falta = (fala) => !fala.feita && !fala.acertada && !fala.legenda_errada;
+
+/** A próxima fala ainda não feita, dando a volta; -1 se não falta nenhuma. */
 export function proximaQueFalta(falas, depoisDe = -1) {
   for (let passo = 1; passo <= falas.length; passo++) {
     const indice = (depoisDe + passo) % falas.length;
-    if (!falas[indice].acertada) return indice;
+    if (falta(falas[indice])) return indice;
   }
   return -1;
+}
+
+/** O andamento do vídeo. As falas com legenda errada ficam fora da conta. */
+export function andamento(falas) {
+  const contadas = falas.filter((fala) => !fala.legenda_errada);
+  return {
+    total: contadas.length,
+    feitas: contadas.filter((fala) => fala.feita || fala.acertada).length,
+    acertadas: contadas.filter((fala) => fala.acertada).length,
+  };
 }
 
 export const ENTRE_AS_FALAS = ["pular", "mostrar"];

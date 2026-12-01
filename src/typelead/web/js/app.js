@@ -15,6 +15,7 @@ import {
   ENTRE_AS_FALAS,
   Pratica,
   Sequencia,
+  andamento,
   duracaoDaFita,
   falaEm,
   fita,
@@ -304,7 +305,6 @@ function montarFita() {
     const rotulo = `Fala ${indice + 1}, em ${relogio(pratica.falas[indice].inicio)}`;
     bloco.title = rotulo;
     bloco.setAttribute("aria-label", rotulo);
-    bloco.toggleAttribute("data-acertada", pratica.falas[indice].acertada);
     return bloco;
   });
   $("fita").replaceChildren(...blocos, criar("span", "", { className: "agulha", ariaHidden: "true" }));
@@ -324,7 +324,15 @@ function atualizar() {
   if ($("digitado").value !== respostaAtual().texto) $("digitado").value = respostaAtual().texto;
   atualizarFala();
 
+  const errada = Boolean(pratica.fala.legenda_errada);
+  $("legenda-errada").setAttribute("aria-pressed", String(errada));
+  $("legenda-errada").disabled = pratica.fala.id === undefined;
+
   for (const bloco of blocosDaFita()) {
+    const { acertada, feita, legenda_errada } = pratica.falas[bloco.dataset.indice];
+    bloco.toggleAttribute("data-acertada", Boolean(acertada));
+    bloco.toggleAttribute("data-feita", Boolean(feita));
+    bloco.toggleAttribute("data-errada", Boolean(legenda_errada));
     const atual = Number(bloco.dataset.indice) === pratica.indice;
     bloco.toggleAttribute("aria-current", atual);
     bloco.tabIndex = atual ? 0 : -1;
@@ -453,10 +461,8 @@ const ACOES = {
     const resposta = respostaAtual();
     resposta.conferir();
     const { acertou } = resposta;
-    if (acertou && !resposta.comAjuda) {
-      pratica.fala.acertada = true;
-      blocosDaFita()[pratica.indice].setAttribute("data-acertada", "");
-    }
+    if (acertou) pratica.fala.feita = true;
+    if (acertou && !resposta.comAjuda) pratica.fala.acertada = true;
     const cresceu = sequencia.registrar(resposta);
     mostrarSequencia(cresceu);
     atualizar();
@@ -522,6 +528,8 @@ function salvarTentativa(resposta) {
 
 function salvarDesistencia(resposta) {
   if (pratica.fala.id === undefined) return;
+  // Tentou e viu a resposta: a fala conta como feita, não como certa.
+  pratica.fala.feita = true;
   const { repeticoes, velocidade, traduziu } = resposta.medidas(performance.now());
   receberErros(resposta, () =>
     enviarJson(`/api/rodadas/${resposta.rodada}/desistencia`, { repeticoes, velocidade, traduziu }, "PUT"),
@@ -564,14 +572,14 @@ function mostrarSequencia(cresceu) {
 }
 
 function chegarAoFim() {
-  const total = pratica.falas.length;
-  const certas = pratica.falas.filter((fala) => fala.acertada).length;
+  const { total, feitas, acertadas } = andamento(pratica.falas);
   const falta = proximaQueFalta(pratica.falas, pratica.indice);
-  $("fim-titulo").textContent = certas === total ? "Vídeo completo" : "Você chegou ao fim";
+  $("fim-titulo").textContent = feitas === total ? "Vídeo completo" : "Você chegou ao fim";
+  const semAjuda = acertadas === total ? "todas sem ver o texto" : `${acertadas} sem ver o texto`;
   $("fim-texto").textContent =
-    certas === total
-      ? `Você acertou as ${total} falas sem ver o texto.`
-      : `Você acertou ${certas} de ${total} falas sem ver o texto.`;
+    feitas === total
+      ? `Você fez as ${total} falas, ${semAjuda}.`
+      : `Você fez ${feitas} de ${total} falas, ${acertadas} sem ver o texto. Falta ${total - feitas}.`;
   $("fim-falta").hidden = falta === -1;
   $("fim").showModal();
   if (sonsLigados()) tocar("fim");
@@ -618,6 +626,14 @@ $("fim-falta").addEventListener("click", () => {
   mudar(() => pratica.irPara(proximaQueFalta(pratica.falas, pratica.indice)));
 });
 $("fim-fechar").addEventListener("click", () => $("fim").close());
+$("legenda-errada").addEventListener("click", () => {
+  const { fala } = pratica;
+  if (fala.id === undefined) return;
+  fala.legenda_errada = !fala.legenda_errada;
+  salvar(() => enviarJson(`/api/falas/${fala.id}/legenda-errada`, { errada: fala.legenda_errada }, "PUT"));
+  avisar(fala.legenda_errada ? "Fala fora da conta e do banco de palavras. Avançar passa por cima dela." : "");
+  atualizar();
+});
 $("buscar-de-novo").addEventListener("click", () => {
   $("legenda").hidePopover();
   abrir(`https://www.youtube.com/watch?v=${video.id}`, true);

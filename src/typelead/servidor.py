@@ -84,6 +84,10 @@ class VideoRecebido(BaseModel):
     falas: list[FalaRecebida] = Field(min_length=1, max_length=50_000)
 
 
+class LegendaErradaRecebida(BaseModel):
+    errada: bool
+
+
 class PosicaoRecebida(BaseModel):
     posicao: int = Field(ge=0, le=50_000)
 
@@ -251,6 +255,11 @@ def criar_app(
     def marcar_posicao(identificador: IdDoVideo, recebida: PosicaoRecebida):
         if not banco.marcar_posicao(identificador, recebida.posicao):
             raise HTTPException(404, "Este vídeo não está salvo.")
+
+    @app.put("/api/falas/{numero}/legenda-errada", status_code=204)
+    def marcar_legenda_errada(numero: int, recebida: LegendaErradaRecebida):
+        if not banco.marcar_legenda_errada(numero, recebida.errada):
+            raise HTTPException(404, "Esta fala não está salva.")
 
     @app.post("/api/falas/{numero}/traducao")
     def traduzir_fala(numero: int):
