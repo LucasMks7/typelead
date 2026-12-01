@@ -50,6 +50,8 @@
         <nav class="caminhos" aria-label="Estudar">
           <a id="revisar" class="botao principal" href="revisao.html" hidden>Revisar</a>
           <a class="botao" href="palavras.html">Suas palavras</a>
+          <label class="botao" for="video-do-pc">Vídeo do computador</label>
+          <input id="video-do-pc" class="oculto" type="file" accept="video/*,.mkv" />
         </nav>
 
         <div id="continuar" hidden>
@@ -79,7 +81,8 @@
           <div id="escolhas" class="escolhas">
             <div>
               <button id="transcrever" type="button" class="principal">Transcrever pelo som</button>
-              <p>O vídeo toca inteiro<span id="duracao-do-som"></span> enquanto o typelead ouve esta aba. Na janela do Chrome, escolha esta aba e deixe o som marcado. O som é apagado depois.</p>
+              <p id="como-pelo-som">O vídeo toca inteiro<span id="duracao-do-som"></span> enquanto o typelead ouve esta aba. Na janela do Chrome, escolha esta aba e deixe o som marcado. O som é apagado depois.</p>
+              <p id="como-pelo-arquivo" hidden>O Whisper transcreve o arquivo neste computador, sem tocar o vídeo. A cópia usada na transcrição é apagada depois.</p>
             </div>
             <div>
               <label class="botao" for="arquivo">Abrir arquivo de legenda</label>

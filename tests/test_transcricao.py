@@ -280,3 +280,28 @@ def test_sem_internet_na_primeira_vez_explica_o_download():
 
     with pytest.raises(FalhaNaTranscricao, match="baixado"):
         carregar_modelo(criar, lambda: False)
+
+
+def test_le_o_som_de_um_video_com_imagem(tmp_path):
+    """O vídeo do computador vai inteiro para a transcrição, não só o som."""
+    import av
+
+    from typelead.transcricao import ler_som
+
+    caminho = tmp_path / "video.mp4"
+    with av.open(str(caminho), "w") as saida:
+        imagem = saida.add_stream("mpeg4", rate=10)
+        imagem.width, imagem.height, imagem.pix_fmt = 64, 48, "yuv420p"
+        som = saida.add_stream("aac", rate=44100)
+        for _ in range(10):
+            for pacote in imagem.encode(av.VideoFrame.from_ndarray(np.zeros((48, 64, 3), np.uint8), "rgb24")):
+                saida.mux(pacote)
+        onda = (0.3 * np.sin(2 * np.pi * 440 * np.arange(44100) / 44100)).astype(np.float32)
+        quadro = av.AudioFrame.from_ndarray(onda.reshape(1, -1), format="fltp", layout="mono")
+        quadro.sample_rate = 44100
+        for pacote in [*som.encode(quadro), *som.encode(None), *imagem.encode(None)]:
+            saida.mux(pacote)
+
+    amostras = ler_som(caminho)
+    assert len(amostras) == pytest.approx(TAXA, rel=0.1)
+    assert np.abs(amostras).max() > 0.1

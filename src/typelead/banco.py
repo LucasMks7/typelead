@@ -531,6 +531,9 @@ class Banco:
                 JOIN falas ON falas.id = fala_id
                 JOIN videos ON videos.id = video_id
                 WHERE NOT sabida AND prazo <= ?
+                  -- A página da revisão só toca vídeos do YouTube: o arquivo do
+                  -- computador precisaria ser escolhido de novo lá.
+                  AND video_id NOT GLOB 'pc-*'
                 ORDER BY prazo, video_id, ordem, exemplos.posicao
                 """,
                 ((hoje or date.today()).isoformat(),),

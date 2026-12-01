@@ -59,9 +59,14 @@ export function mostrarRecentes(videos) {
   $("lista").replaceChildren(
     ...videos.map(({ id, titulo, canal, feitas, acertadas, total }) => {
       const item = criar("li");
-      const ir = criar("a", "", { href: `?v=${id}`, className: "cartao" });
-      const capa = criar("span", "", { className: "capa" });
-      capa.append(criar("img", "", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 320, height: 180 }));
+      // O vídeo do computador não tem endereço: o cartão abre a escolha do arquivo.
+      const local = id.startsWith("pc-");
+      const ir = local
+        ? criar("label", "", { htmlFor: "video-do-pc", className: "cartao", title: "Escolha o arquivo de novo para continuar" })
+        : criar("a", "", { href: `?v=${id}`, className: "cartao" });
+      const capa = criar("span", "", { className: local ? "capa local" : "capa" });
+      if (local) capa.append(criar("span", "Vídeo do computador", { className: "selo" }));
+      else capa.append(criar("img", "", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy", width: 320, height: 180 }));
       const barra = criar("span", "", { className: "parte", ariaHidden: "true" });
       barra.style.setProperty("--parte", total ? feitas / total : 0);
       capa.append(barra);

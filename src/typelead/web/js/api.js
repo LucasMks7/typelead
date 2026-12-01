@@ -1,6 +1,12 @@
 // Conversa com o servidor local.
 
-export class ErroDaApi extends Error {}
+export class ErroDaApi extends Error {
+  /** `codigo`: o status HTTP da recusa, quando houve uma. */
+  constructor(mensagem, codigo) {
+    super(mensagem);
+    this.codigo = codigo;
+  }
+}
 
 /** Ninguém atendeu: o programa foi fechado, quase sempre. */
 export class SemServidor extends ErroDaApi {
@@ -51,7 +57,7 @@ export async function pedir(caminho, opcoes = {}) {
   const dados = await resposta.json().catch(() => null);
   if (resposta.ok) return dados;
   const detalhe = typeof dados?.detail === "string" ? dados.detail : null;
-  throw new ErroDaApi(detalhe ?? `O typelead recusou o pedido (código ${resposta.status}).`);
+  throw new ErroDaApi(detalhe ?? `O typelead recusou o pedido (código ${resposta.status}).`, resposta.status);
 }
 
 export const enviarJson = (caminho, dados, method = "POST") =>

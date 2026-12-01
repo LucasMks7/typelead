@@ -551,6 +551,20 @@ svg .corte {
   transition: transform 0.25s var(--suave);
 }
 
+.capa.local {
+  display: grid;
+  place-items: center;
+}
+
+.capa .selo {
+  color: var(--tinta-fraca);
+  font-size: 0.9rem;
+}
+
+label.cartao {
+  cursor: pointer;
+}
+
 .capa img {
   display: block;
   width: 100%;
@@ -599,7 +613,8 @@ svg .corte {
 }
 
 .palco,
-.palco iframe {
+.palco iframe,
+.palco video {
   display: block;
   width: 100%;
   height: auto;

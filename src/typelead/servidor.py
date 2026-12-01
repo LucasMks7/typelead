@@ -54,7 +54,8 @@ mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("font/woff2", ".woff2")
 
 
-IdDoVideo = Annotated[str, NoCaminho(pattern=r"^[A-Za-z0-9_-]{11}$")]
+# O do YouTube, ou "pc-" e o começo do hash de um vídeo do próprio computador.
+IdDoVideo = Annotated[str, NoCaminho(pattern=r"^(?:[A-Za-z0-9_-]{11}|pc-[0-9a-f]{16})$")]
 
 
 class PedidoDeVideo(BaseModel):
@@ -195,6 +196,14 @@ def criar_app(
     @app.get("/api/videos")
     def listar_videos():
         return banco.recentes()
+
+    @app.get("/api/videos/{identificador}")
+    def abrir_salvo(identificador: IdDoVideo):
+        """Um vídeo já salvo. O do computador só pode ser aberto assim: não tem link."""
+        video = banco.abrir_video(identificador)
+        if video is None:
+            raise HTTPException(404, "Este vídeo não está salvo.")
+        return video
 
     @app.get("/api/resumo")
     def resumir():

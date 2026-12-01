@@ -356,6 +356,20 @@ def test_transcricao_salva_nao_se_perde(pasta):
     assert (aberto["origem"], aberto["titulo"], aberto["falas"][0]["texto"]) == ("som", "Chá", "The kettle.")
 
 
+def test_video_do_computador_e_salvo_e_aberto_pelo_identificador(cliente):
+    identificador = "pc-0123456789abcdef"
+    assert cliente.get(f"/api/videos/{identificador}").status_code == 404
+    falas = [{"inicio": 1, "fim": 2, "texto": "The kettle.", "palavras": []}]
+    corpo = {"titulo": "ferias", "canal": "Vídeo do computador", "duracao": 30, "origem": "arquivo", "falas": falas}
+    assert cliente.put(f"/api/videos/{identificador}/falas", json=corpo).status_code == 200
+    aberto = cliente.get(f"/api/videos/{identificador}").json()
+    assert (aberto["titulo"], aberto["falas"][0]["texto"]) == ("ferias", "The kettle.")
+    assert cliente.put(f"/api/videos/{identificador}/posicao", json={"posicao": 0}).status_code == 204
+    # Só o formato combinado: nada de caminhos nem de outro prefixo.
+    for errado in ("pc-0123", "pc-0123456789ABCDEF", "xx-0123456789abcdef"):
+        assert cliente.get(f"/api/videos/{errado}").status_code == 422
+
+
 def test_falha_do_banco_vira_uma_mensagem(pasta):
     cliente = com_busca(pasta, ACHADO)
     banco = Banco()

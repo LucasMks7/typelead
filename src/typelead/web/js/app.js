@@ -1,6 +1,7 @@
 // A tela: abre o vídeo, consegue o texto e conduz a prática.
 
-import { SemServidor, ateVoltar, enviarJson, insistir, pedir, transcrever } from "./api.js";
+import { ErroDaApi, SemServidor, ateVoltar, enviarJson, insistir, pedir, transcrever } from "./api.js";
+import { PlayerDoArquivo, ehDoComputador, identificar, tituloDoArquivo } from "./arquivo.js";
 import { acaoDaTecla } from "./atalhos.js";
 import "./fechado.js";
 import { ligarCampo } from "./campo.js";
@@ -129,6 +130,87 @@ async function abrir(link, novo = false, insistindo = false) {
   }
 }
 
+// Vídeo do computador
+
+const DO_COMPUTADOR = "Vídeo do computador";
+
+async function abrirDoComputador(arquivo) {
+  abertura += 1;
+  const vez = abertura;
+  limpar();
+  avisar("Abrindo o vídeo…");
+  try {
+    const id = await identificar(arquivo);
+    let salvo;
+    try {
+      salvo = await pedir(`/api/videos/${id}`);
+    } catch (erro) {
+      // 404: é a primeira vez deste arquivo. Sem o servidor, ainda dá para tocar.
+      if (!(erro instanceof ErroDaApi && erro.codigo === 404) && !(erro instanceof SemServidor)) throw erro;
+    }
+    if (vez !== abertura) return;
+    video = salvo ?? {
+      id,
+      titulo: tituloDoArquivo(arquivo.name),
+      canal: DO_COMPUTADOR,
+      duracao: null,
+      origem: null,
+      falas: [],
+      posicao: 0,
+      motivo: "Este vídeo é do seu computador e ainda não tem texto.",
+    };
+    video.arquivo = arquivo;
+    $("titulo").textContent = video.titulo;
+    $("canal").textContent = DO_COMPUTADOR;
+    document.title = `${video.titulo} — typelead`;
+    history.replaceState(null, "", `?v=${id}`);
+    $("buscar-de-novo").hidden = true;
+
+    irParaTela("sala");
+    const tag = document.createElement("video");
+    $("palco").replaceChildren(tag);
+    const criado = await PlayerDoArquivo.criar(tag, arquivo);
+    if (vez !== abertura) {
+      criado.destruir();
+      return;
+    }
+    player = criado;
+    video.duracao ||= player.duracao || null;
+    avisar("");
+    if (video.falas.length > 0) await praticar(video);
+    else pedirTexto(video.motivo);
+  } catch (erro) {
+    if (vez !== abertura) return;
+    limpar();
+    falhou(erro);
+  }
+}
+
+/** O arquivo vai inteiro ao servidor, neste computador: não precisa tocar o vídeo. */
+async function transcreverArquivo() {
+  const vez = abertura;
+  avisar("");
+  // O relógio do vídeo é o da própria gravação: duas marcas, do começo ao fim.
+  const duracao = Math.min(player.duracao || 100_000, 100_000);
+  const marcas = [
+    { gravado: 0, video: 0 },
+    { gravado: duracao, video: duracao },
+  ];
+  try {
+    mostrarEtapa("Enviando o vídeo para a transcrição, neste computador…");
+    const falas = await transcrever({ som: video.arquivo, marcas }, ({ estado, progresso }) => {
+      if (vez !== abertura) return;
+      if (estado === "transcrevendo") mostrarEtapa(`Transcrevendo: ${Math.round(progresso * 100)}%`, progresso);
+      else mostrarEtapa("Preparando o modelo. Na primeira vez, ele é baixado da internet…");
+    });
+    if (vez === abertura) await salvarFalas(falas, "som");
+  } catch (erro) {
+    if (vez !== abertura) return;
+    falhou(erro);
+    pedirTexto(video.motivo);
+  }
+}
+
 function limpar() {
   gravando?.abort();
   player?.destruir();
@@ -138,6 +220,7 @@ function limpar() {
   $("palco").replaceChildren();
   $("ambiente").style.backgroundImage = "";
   for (const id of ["sem-legenda", "pratica", "fita"]) $(id).hidden = true;
+  $("buscar-de-novo").hidden = false;
   irParaTela("inicio");
 }
 
@@ -157,6 +240,9 @@ function pedirTexto(motivo) {
   const duracao = video.duracao || player.duracao;
   $("motivo").textContent = motivo ?? "";
   $("duracao-do-som").textContent = duracao ? ` (${relogio(duracao)})` : "";
+  const local = ehDoComputador(video.id);
+  $("como-pelo-som").hidden = local;
+  $("como-pelo-arquivo").hidden = !local;
   $("sem-legenda").hidden = false;
   $("escolhas").hidden = false;
   $("andamento").hidden = true;
@@ -171,6 +257,7 @@ function mostrarEtapa(texto, fracao) {
 }
 
 async function transcreverPeloSom() {
+  if (ehDoComputador(video.id)) return transcreverArquivo();
   // Sem isto, a pessoa autorizaria o som de um vídeo que não vai tocar.
   if (player.impedimento) return falhou(player.impedimento);
   const vez = abertura;
@@ -608,6 +695,10 @@ $("abrir").addEventListener("submit", (evento) => {
 });
 $("transcrever").addEventListener("click", transcreverPeloSom);
 $("parar-aqui").addEventListener("click", () => gravando?.abort());
+$("video-do-pc").addEventListener("change", ({ target }) => {
+  if (target.files[0]) abrirDoComputador(target.files[0]);
+  target.value = "";
+});
 $("arquivo").addEventListener("change", ({ target }) => {
   if (target.files[0]) abrirArquivo(target.files[0]);
   target.value = "";
@@ -766,7 +857,12 @@ anunciarSePuder();
 async function comecar() {
   const endereco = new URLSearchParams(location.search);
   const pedido = endereco.get("v");
-  if (pedido) {
+  // O navegador não guarda o caminho do arquivo: só a pessoa pode escolhê-lo de novo.
+  if (ehDoComputador(pedido)) {
+    history.replaceState(null, "", location.pathname);
+    avisar("Para continuar o vídeo do computador, escolha o arquivo de novo.");
+    escreverLetreiro();
+  } else if (pedido) {
     const link = `https://www.youtube.com/watch?v=${pedido}${endereco.has("t") ? `&t=${endereco.get("t")}` : ""}`;
     $("link").value = link;
     abrir(link);

@@ -46,6 +46,14 @@ O programa abre a página no navegador: http://localhost:8765. Deixe a janela do
 
 Com palavras escondidas, o espaço passa para a próxima e o Backspace, em uma palavra vazia, volta à anterior. Também dá para clicar em uma palavra. A pontuação e o apóstrofo já estão à mostra e não precisam ser digitados; algarismos aparecem como `#`.
 
+Em **Entre as falas**, **Mostrar** toca também a cena sem fala antes da próxima, para não perder o contexto; **Ouvir de novo** toca só a fala. Se o texto de uma fala não é o que se ouve, **Legenda errada** a tira da conta e do banco de palavras.
+
+### Vídeo do computador
+
+Na tela inicial, **Vídeo do computador** abre um arquivo seu (MP4 com H.264 e AAC, ou WebM; MKV toca se o Chrome entender os codecs). O vídeo toca direto do disco, na própria página, e não é copiado. Sem legenda, **Transcrever pelo som** manda o arquivo ao Whisper, neste computador, sem precisar tocar o vídeo inteiro; a cópia usada é apagada depois. Também dá para abrir um SRT ou VTT.
+
+O vídeo é reconhecido pelo conteúdo, não pelo nome. O navegador não guarda o caminho do arquivo, então, para continuar, escolha o arquivo de novo (o cartão em **Continuar** abre a escolha). As palavras erradas nesses vídeos entram em **Suas palavras** e no Anki, mas ainda não na **Revisão**, que só toca vídeos do YouTube.
+
 Em **Corrigir**, dá para escolher **enquanto digito**. Com palavras escondidas, a correção é letra por letra; no texto livre, cada palavra é corrigida ao apertar espaço, sem revelar a resposta.
 
 ### Para manter o ritmo
@@ -147,6 +155,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/api.js`, `fechado.js` | Os pedidos ao servidor e o que fazer quando ele está fechado |
 | `src/typelead/web/js/gravador.js` | Grava o som da aba |
 | `src/typelead/web/js/player.js` | Conversa com o player do YouTube e toca um trecho exato |
+| `src/typelead/web/js/arquivo.js` | O vídeo do computador: o mesmo papel do player, na tag `<video>`, e o identificador pelo conteúdo |
 | `src/typelead/web/js/medidas.js` | Contas puras, testadas fora do navegador |
 | `src/typelead/web/js/app.js` | A tela de prática |
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |

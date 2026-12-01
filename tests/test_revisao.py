@@ -134,6 +134,14 @@ def test_o_erro_de_hoje_volta_amanha_com_o_trecho_original(banco, relogio):
     assert trecho["texto"] == "The kettle and the teapot."
 
 
+def test_trecho_de_video_do_computador_fica_fora_da_revisao(banco, relogio):
+    banco.salvar_video("pc-0123456789abcdef", "Férias", "", 10.0, True, "arquivo", [Fala(0, 2, "The kettle.")])
+    pc = banco.abrir_video("pc-0123456789abcdef")["falas"][0]["id"]
+    errar(banco, "kettle", posicao=1, fala=pc)
+    relogio.dia = 1
+    assert vencidas(banco, relogio) == []
+
+
 def test_palavras_da_mesma_fala_vem_juntas(banco, relogio):
     errar(banco, "teapot.", posicao=4)
     errar(banco, "kettle")

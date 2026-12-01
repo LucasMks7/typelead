@@ -13,8 +13,9 @@ from pathlib import Path
 from .legendas import Fala
 from .transcricao import FalhaNaTranscricao, Marca, Relogio, carregar_modelo, ler_som, transcrever
 
-# Uma hora de gravação ocupa perto de 45 MB.
-TAMANHO_MAXIMO = 500_000_000
+# Uma hora de gravação ocupa perto de 45 MB, mas o vídeo do computador chega
+# inteiro, com a imagem: um filme passa de 2 GB. Vai direto para o disco.
+TAMANHO_MAXIMO = 8_000_000_000
 # As mais antigas são esquecidas, para a memória não crescer sem fim.
 MAXIMO_GUARDADO = 20
 
