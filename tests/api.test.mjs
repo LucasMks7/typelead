@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { ErroDaApi, SemServidor, ateVoltar, conexao, insistir, pedir } from "../src/typelead/web/js/api.js";
+import { DESATUALIZADO, ErroDaApi, SemServidor, ateVoltar, conexao, insistir, pedir } from "../src/typelead/web/js/api.js";
 
 const original = globalThis.fetch;
 afterEach(() => (globalThis.fetch = original));
@@ -69,4 +69,12 @@ test("insistir não repete o que o programa recusou", async () => {
   const servidor = simular(() => json({ detail: "Não." }, 422));
   await assert.rejects(insistir(() => pedir("/salvar")), /Não\./);
   assert.equal(servidor.pedidos.length, 1);
+});
+
+test("endereço que o programa aberto não conhece pede para reiniciá-lo", async () => {
+  simular((caminho) => (caminho === "/velho" ? json({ detail: "Not Found" }, 404) : json({ detail: "Method Not Allowed" }, 405)));
+  await assert.rejects(pedir("/velho"), (erro) => erro.message === DESATUALIZADO && erro.codigo === 404);
+  await assert.rejects(pedir("/metodo"), (erro) => erro.message === DESATUALIZADO);
+  simular(() => json({ detail: "Esta fala não está salva." }, 404));
+  await assert.rejects(pedir("/fala"), (erro) => erro.message === "Esta fala não está salva.");
 });

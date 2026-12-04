@@ -15,6 +15,13 @@ export class SemServidor extends ErroDaApi {
   }
 }
 
+// As recusas do próprio FastAPI, em inglês, quando o endereço não existe. As do
+// typelead são em português. Chegando estas, a tela (lida do disco a cada vez) é
+// mais nova que o programa aberto, que só carrega o código novo ao reiniciar.
+const SEM_ROTA = new Set(["Not Found", "Method Not Allowed"]);
+export const DESATUALIZADO =
+  "O typelead aberto é de antes desta função. Feche a janela preta do typelead e abra o programa de novo.";
+
 /** Avisa "caiu" e "voltou". */
 export const conexao = new EventTarget();
 
@@ -57,6 +64,7 @@ export async function pedir(caminho, opcoes = {}) {
   const dados = await resposta.json().catch(() => null);
   if (resposta.ok) return dados;
   const detalhe = typeof dados?.detail === "string" ? dados.detail : null;
+  if (SEM_ROTA.has(detalhe)) throw new ErroDaApi(DESATUALIZADO, resposta.status);
   throw new ErroDaApi(detalhe ?? `O typelead recusou o pedido (código ${resposta.status}).`, resposta.status);
 }
 
