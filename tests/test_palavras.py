@@ -251,3 +251,13 @@ def test_anular_uma_posicao_nao_tira_as_outras_palavras_da_fala(banco):
     praticar(banco, "castle", "kettle")
     banco.anular(1, 0, "The", True)
     assert banco.palavras()[0]["forma"] == "kettle"
+
+
+def test_o_que_foi_tentado_antes_de_corrigir_a_legenda_nao_conta(banco):
+    praticar(banco, "castle", "kettle")
+    assert banco.palavras()[0]["forma"] == "kettle"
+    banco.corrigir_texto(1, "The teapot.")
+    assert banco.palavras() == []
+    assert banco.situacoes() == {}
+    praticar(banco, "teapat", "kettle", rodada="depois")
+    assert banco.palavras()[0]["forma"] == "kettle", "o que vem depois conta"

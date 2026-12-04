@@ -94,6 +94,16 @@ class AnuladaRecebida(BaseModel):
     palavra: str = Field(min_length=1, max_length=200)
 
 
+class AnuladaNoTexto(BaseModel):
+    posicao: int = Field(ge=0, le=2000)
+    palavra: str = Field(min_length=1, max_length=200)
+
+
+class TextoRecebido(BaseModel):
+    texto: str = Field(min_length=1, max_length=2000)
+    anuladas: list[AnuladaNoTexto] = Field(default=[], max_length=2000)
+
+
 class PosicaoRecebida(BaseModel):
     posicao: int = Field(ge=0, le=50_000)
 
@@ -278,6 +288,15 @@ def criar_app(
     @app.put("/api/falas/{numero}/anuladas/{posicao}", status_code=204)
     def anular_palavra(numero: int, posicao: Annotated[int, NoCaminho(ge=0, le=2000)], recebida: AnuladaRecebida):
         if not banco.anular(numero, posicao, recebida.palavra, recebida.anulada):
+            raise HTTPException(404, "Esta fala não está salva.")
+
+    @app.put("/api/falas/{numero}/texto", status_code=204)
+    def corrigir_texto(numero: int, recebido: TextoRecebido):
+        texto = " ".join(recebido.texto.split())
+        if not texto:
+            raise HTTPException(422, "O texto da fala não pode ficar vazio.")
+        anuladas = [(anulada.posicao, anulada.palavra) for anulada in recebido.anuladas]
+        if not banco.corrigir_texto(numero, texto, anuladas):
             raise HTTPException(404, "Esta fala não está salva.")
 
     @app.post("/api/falas/{numero}/traducao")

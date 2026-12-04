@@ -5,7 +5,7 @@ import { PlayerDoArquivo, ehDoComputador, identificar, tituloDoArquivo } from ".
 import { acaoDaTecla } from "./atalhos.js";
 import "./fechado.js";
 import { ligarCampo } from "./campo.js";
-import { separar } from "./correcao.js";
+import { levarAnuladas, separar } from "./correcao.js";
 import { criar, desenharErro, desenharPalavra, marcar } from "./desenho.js";
 import { PlayerDaExtensao, naExtensao } from "./extensao.js";
 import { QUANDO_CORRIGIR, Resposta } from "./ditado.js";
@@ -761,14 +761,57 @@ $("fim-falta").addEventListener("click", () => {
   mudar(() => pratica.irPara(proximaQueFalta(pratica.falas, pratica.indice)));
 });
 $("fim-fechar").addEventListener("click", () => $("fim").close());
-$("legenda-errada").addEventListener("click", () => {
+// Legenda errada: corrigir o texto da fala, ou, sem jeito, tirá-la da conta.
+$("correcao-legenda").addEventListener("toggle", ({ newState }) => {
+  if (newState !== "open" || !pratica) return;
+  const { fala } = pratica;
+  // O texto aparece para ser corrigido: antes do acerto, é uma ajuda.
+  if (!respostaAtual().acertou) respostaAtual().mostrou();
+  $("texto-certo").value = fala.texto;
+  $("salvar-texto").disabled = fala.id === undefined;
+  $("fora-da-conta").disabled = fala.id === undefined;
+  $("fora-da-conta").textContent = fala.legenda_errada ? "Voltar a fala para a conta" : "Tirar a fala da conta";
+  $("texto-certo").focus();
+});
+
+function salvarTexto() {
+  const { fala, indice } = pratica;
+  const texto = $("texto-certo").value.split(/\s+/).join(" ").trim();
+  if (fala.id === undefined || !texto) return;
+  $("correcao-legenda").hidePopover();
+  if (texto === fala.texto) return;
+  const anuladas = levarAnuladas(fala.texto, texto, anuladasDe(fala));
+  salvar(() => enviarJson(`/api/falas/${fala.id}/texto`, { texto, anuladas }, "PUT"));
+  Object.assign(fala, {
+    texto,
+    anuladas: anuladas.map(({ posicao }) => posicao),
+    legenda_errada: false,
+    traducao: null,
+  });
+  // As palavras mudaram: as respostas desta fala recomeçam, com o texto já visto.
+  for (const doModo of Object.values(respostas)) doModo[indice] = undefined;
+  respostaAtual().mostrou();
+  avisar("Texto corrigido. A fala continua na conta.");
+  atualizar();
+}
+
+$("salvar-texto").addEventListener("click", salvarTexto);
+$("texto-certo").addEventListener("keydown", (evento) => {
+  // Enter salva; a fala é uma linha só.
+  if (evento.key !== "Enter" || evento.isComposing) return;
+  evento.preventDefault();
+  salvarTexto();
+});
+$("fora-da-conta").addEventListener("click", () => {
   const { fala } = pratica;
   if (fala.id === undefined) return;
+  $("correcao-legenda").hidePopover();
   fala.legenda_errada = !fala.legenda_errada;
   salvar(() => enviarJson(`/api/falas/${fala.id}/legenda-errada`, { errada: fala.legenda_errada }, "PUT"));
   avisar(fala.legenda_errada ? "Fala fora da conta e do banco de palavras. Avançar passa por cima dela." : "");
   atualizar();
 });
+
 // Ajustar palavras: com o modo ligado, o clique numa palavra da fala a escolhe, e a
 // faixa abaixo oferece mostrar, esconder ou anular. Nada é sorteado de novo, e o
 // que foi digitado fica. Só a anulação é salva; mostrar e esconder valem para esta

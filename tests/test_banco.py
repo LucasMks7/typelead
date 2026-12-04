@@ -411,15 +411,41 @@ def test_anular_uma_palavra_tira_a_marca_de_legenda_errada(banco):
 
 def test_a_migracao_conserta_fala_marcada_errada_com_palavra_anulada(tmp_path):
     caminho = tmp_path / "typelead.db"
-    antigo = Banco(caminho)
-    salvar(antigo)
-    primeira, segunda = ids(antigo)
-    # O estado de antes: as duas marcas juntas na primeira; a segunda, só errada.
-    antigo._conexao.execute("INSERT INTO anuladas VALUES (?, 1, 'kettle')", (primeira,))
-    antigo._conexao.execute("UPDATE falas SET legenda_errada = 1")
-    antigo._conexao.execute(f"PRAGMA user_version = {len(modulo.MIGRACOES) - 1}")
-    antigo._conexao.commit()
-    antigo.fechar()
+    # Um banco parado na versão 7: já tinha anuladas, ainda sem a migração que conserta.
+    conexao = sqlite3.connect(caminho)
+    for numero, sql in enumerate(modulo.MIGRACOES[:7], 1):
+        conexao.executescript(f"BEGIN; {sql}; PRAGMA user_version = {numero}; COMMIT;")
+    conexao.execute("INSERT INTO videos VALUES ('abcdefghijk', 'Chá', 'Canal', 10, 1, 'autor', 1, 0, '2026-01-01')")
+    for ordem in (1, 2):
+        conexao.execute(
+            "INSERT INTO falas (id, video_id, versao, ordem, inicio, fim, texto, palavras, legenda_errada)"
+            " VALUES (?, 'abcdefghijk', 1, ?, 0, 1, 'The kettle.', '[]', 1)",
+            (ordem, ordem),
+        )
+    conexao.execute("INSERT INTO anuladas VALUES (1, 1, 'kettle')")
+    conexao.commit()
+    conexao.close()
     novo = Banco(caminho)
     assert [f["legenda_errada"] for f in novo.abrir_video("abcdefghijk")["falas"]] == [False, True]
     novo.fechar()
+
+
+def test_corrigir_o_texto_da_fala(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    banco.guardar_traducao(primeira, "A chaleira.")
+    banco.marcar_legenda_errada(primeira, True)
+    banco.anular(primeira, 1, "kettle.", True)
+    assert banco.corrigir_texto(primeira, "Ooooh the kettle!", [(0, "Ooooh")])
+    fala = banco.abrir_video("abcdefghijk")["falas"][0]
+    assert (fala["texto"], fala["traducao"], fala["legenda_errada"], fala["anuladas"]) == ("Ooooh the kettle!", None, False, [0])
+    assert not banco.corrigir_texto(999, "x")
+
+
+def test_a_fala_feita_antes_da_correcao_continua_feita(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    banco.salvar_tentativa(tentativa(primeira, "certa", "certa"))
+    banco.corrigir_texto(primeira, "The teapot.")
+    fala = banco.abrir_video("abcdefghijk")["falas"][0]
+    assert (fala["feita"], fala["acertada"]) == (True, True)

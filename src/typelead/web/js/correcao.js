@@ -287,3 +287,28 @@ export function resumir(itens) {
     acertou: itens.every((i) => i.tipo === "certa" || i.tipo === "anulada"),
   };
 }
+
+/**
+ * Leva as palavras anuladas para o texto corrigido: cada uma vai para a mesma
+ * palavra no texto novo, a mais perto da posição antiga. A que sumiu fica de fora.
+ * Devolve `{ posicao, palavra }` no texto novo.
+ */
+export function levarAnuladas(antigo, novo, anuladas) {
+  const forma = (texto) => texto.toLowerCase().replace(/[’‘´`ʼ]/g, "'").replace(/[^\p{L}\p{N}']/gu, "");
+  const antigas = separar(antigo);
+  const novas = separar(novo).map(({ texto }) => forma(texto));
+  const tomadas = new Set();
+  const levadas = [];
+  for (const posicao of [...anuladas].sort((a, b) => a - b)) {
+    const procurada = antigas[posicao] && forma(antigas[posicao].texto);
+    let melhor = -1;
+    novas.forEach((candidata, i) => {
+      if (candidata !== procurada || tomadas.has(i)) return;
+      if (melhor < 0 || Math.abs(i - posicao) < Math.abs(melhor - posicao)) melhor = i;
+    });
+    if (melhor < 0) continue;
+    tomadas.add(melhor);
+    levadas.push({ posicao: melhor, palavra: separar(novo)[melhor].texto });
+  }
+  return levadas.sort((a, b) => a.posicao - b.posicao);
+}

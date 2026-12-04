@@ -145,15 +145,32 @@ MIGRACOES = (
     -- errada. Com uma palavra anulada, a fala volta para a conta.
     UPDATE falas SET legenda_errada = 0 WHERE id IN (SELECT fala_id FROM anuladas);
     """,
+    """
+    -- Quando a pessoa corrigiu o texto da legenda. O que foi tentado antes comparou
+    -- com o texto errado e deixa de contar para o banco de palavras.
+    ALTER TABLE falas ADD COLUMN corrigida_em TEXT;
+    """,
 )
+
+# A tentativa (ou revisão) é de antes de a pessoa corrigir o texto da fala: comparou
+# com a legenda errada. `tabela`: "tentativas" ou "revisoes".
+def _antes_da_correcao(tabela: str) -> str:
+    return f"""
+    {tabela}.criada_em < COALESCE((SELECT corrigida_em FROM falas WHERE falas.id = {tabela}.fala_id), '')
+"""
+
+
+ANTES_DA_CORRECAO = _antes_da_correcao("tentativas")
+
 
 # A tentativa acertou: o `acertou` guardado na hora, ou, se a pessoa anulou depois
 # as palavras que errou ("Ooooh"), todos os outros itens certos. Vale para uma
 # linha de `tentativas`.
-ACERTOU = """
+ACERTOU = f"""
     (
         tentativas.acertou
-        OR EXISTS (SELECT 1 FROM itens WHERE tentativa_id = tentativas.id)
+        OR NOT {ANTES_DA_CORRECAO}
+           AND EXISTS (SELECT 1 FROM itens WHERE tentativa_id = tentativas.id)
            AND NOT EXISTS (
                SELECT 1 FROM itens
                WHERE tentativa_id = tentativas.id AND tipo <> 'certa'
@@ -185,6 +202,7 @@ ANULADO = """
     )
 """
 
+
 # Como foi cada palavra em cada rodada: uma linha por erro que conta e por acerto
 # sem ajuda. Digitação não é falta de palavra. "Não sei dizer" só conta se a pessoa
 # desistiu sem ter acertado antes: quem aperta Enter no meio da fala deixa as
@@ -200,6 +218,7 @@ OCORRENCIAS = f"""
         WHERE tipo IN ('trocada', 'faltou') AND forma GLOB '*[a-z]*'
           AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
           AND NOT {ANULADO}
+          AND NOT {ANTES_DA_CORRECAO}
     ),
     erros AS (
         SELECT * FROM ultimos_erros
@@ -222,6 +241,7 @@ OCORRENCIAS = f"""
         WHERE tipo = 'certa' AND NOT com_ajuda AND forma GLOB '*[a-z]*'
           AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
           AND NOT {ANULADO}
+          AND NOT {ANTES_DA_CORRECAO}
           -- No texto livre, um item pode valer por duas palavras: "going to".
           AND NOT (modo = 'livre' AND instr(esperada, ' '))
         UNION ALL
@@ -231,6 +251,7 @@ OCORRENCIAS = f"""
               SELECT 1 FROM anuladas
               WHERE anuladas.fala_id = revisoes.fala_id AND anuladas.forma = revisoes.forma
           )
+          AND NOT {_antes_da_correcao("revisoes")}
     ),
     por_rodada AS (
         SELECT forma, rodada, MAX(errou) AS errou, MAX(criada_em) AS quando
@@ -444,6 +465,26 @@ class Banco:
                 conexao.execute("UPDATE falas SET legenda_errada = 0 WHERE id = ?", (numero,))
             else:
                 conexao.execute("DELETE FROM anuladas WHERE fala_id = ? AND posicao = ?", (numero, posicao))
+        return True
+
+    def corrigir_texto(self, numero: int, texto: str, anuladas: Iterable[tuple[int, str]] = ()) -> bool:
+        """Troca o texto da fala pelo que a pessoa corrigiu. Devolve se a fala existe.
+
+        A fala volta para a conta, a tradução guardada (do texto errado) é apagada, e
+        `anuladas` (posição e palavra, já no texto novo) substitui as anteriores.
+        """
+        with self._usar() as conexao:
+            mudou = conexao.execute(
+                "UPDATE falas SET texto = ?, traducao = NULL, legenda_errada = 0, corrigida_em = ? WHERE id = ?",
+                (texto, _agora(), numero),
+            ).rowcount
+            if not mudou:
+                return False
+            conexao.execute("DELETE FROM anuladas WHERE fala_id = ?", (numero,))
+            conexao.executemany(
+                "INSERT OR REPLACE INTO anuladas (fala_id, posicao, forma) VALUES (?, ?, ?)",
+                [(numero, posicao, normalizar(palavra)) for posicao, palavra in anuladas],
+            )
         return True
 
     def marcar_posicao(self, identificador: str, posicao: int) -> bool:

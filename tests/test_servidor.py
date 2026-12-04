@@ -508,3 +508,16 @@ def test_exporta_para_o_anki_so_o_que_esta_em_estudo(pasta):
     assert "attachment" in resposta.headers["content-disposition"]
     assert resposta.headers["content-type"] == "text/plain; charset=utf-8"
     assert "typelead-kettle	" in resposta.text and "typelead-teapot" not in resposta.text
+
+
+def test_corrige_o_texto_da_fala(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    caminho = f"/api/falas/{fala['id']}/texto"
+    pedido = {"texto": "  Ooooh   the right   words ", "anuladas": [{"posicao": 0, "palavra": "Ooooh"}]}
+    assert cliente.put(caminho, json=pedido).status_code == 204
+    corrigida = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    assert (corrigida["texto"], corrigida["anuladas"]) == ("Ooooh the right words", [0])
+    assert cliente.put(caminho, json={"texto": "   "}).status_code == 422
+    assert cliente.put(caminho, json={"texto": ""}).status_code == 422
+    assert cliente.put("/api/falas/999/texto", json={"texto": "x"}).status_code == 404

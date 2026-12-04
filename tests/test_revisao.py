@@ -255,3 +255,12 @@ def test_palavra_anulada_sai_da_revisao_com_as_revisoes_antigas(banco, relogio):
     relogio.dia = 5
     assert vencidas(banco, relogio) == []
     assert banco.situacoes() == {}
+
+
+def test_corrigir_a_legenda_tira_da_revisao_o_que_veio_do_texto_errado(banco, relogio):
+    errar(banco, "kettle")
+    relogio.dia = 1
+    revisar(banco, acertou=False)
+    banco.corrigir_texto(1, "The teapot and the cups.")
+    relogio.dia = 5
+    assert vencidas(banco, relogio) == []

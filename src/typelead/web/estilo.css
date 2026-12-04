@@ -1377,3 +1377,19 @@ kbd {
   flex-basis: 100%;
   text-align: center;
 }
+
+/* Corrigir a legenda: o texto da fala para editar. */
+.texto-certo {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  resize: vertical;
+}
+
+.folha .dica {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}

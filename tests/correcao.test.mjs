@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { corrigir, corrigirParcial, distancia, resumir, separar } from "../src/typelead/web/js/correcao.js";
+import { corrigir, corrigirParcial, distancia, levarAnuladas, resumir, separar } from "../src/typelead/web/js/correcao.js";
 
 const certo = (fala, digitado) => resumir(corrigir(fala, digitado)).acertou;
 const tipos = (itens) => itens.map((i) => `${i.tipo}:${i.esperada}/${i.digitada}`);
@@ -202,4 +202,21 @@ test("sem anular, a mesma fala cobra a palavra", () => {
 test("a correção parcial também pula a anulada", () => {
   const itens = corrigirParcial(FALA_CANTADA, "I need ", ANULADA);
   assert.deepEqual(tipos(itens), ["anulada:Ooooh,/", "certa:I/I", "certa:need/need"]);
+});
+
+test("a palavra anulada acompanha a correção do texto", () => {
+  // Corrigiu "there" para "their" e acrescentou uma palavra antes do "Ooooh".
+  const levadas = levarAnuladas("There car, ooooh", "Their new car, Ooooh!", new Set([2]));
+  assert.deepEqual(levadas, [{ posicao: 3, palavra: "Ooooh!" }]);
+});
+
+test("a anulada que sumiu do texto corrigido fica de fora", () => {
+  assert.deepEqual(levarAnuladas("Ooooh baby", "Oh baby", new Set([0])), []);
+});
+
+test("com a mesma palavra duas vezes, vai para a mais perto", () => {
+  const levadas = levarAnuladas("ooh I said ooh", "ooh I really said ooh", new Set([3]));
+  assert.deepEqual(levadas, [{ posicao: 4, palavra: "ooh" }]);
+  const duas = levarAnuladas("ooh I said ooh", "ooh I really said ooh", new Set([0, 3]));
+  assert.deepEqual(duas.map(({ posicao }) => posicao), [0, 4]);
 });
