@@ -819,6 +819,11 @@ function anularPalavra(sim) {
   fala.anuladas = [...anuladas].sort((a, b) => a - b);
   const palavra = separar(fala.texto)[posicao].texto;
   salvar(() => enviarJson(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada: sim, palavra }, "PUT"));
+  // Anular a palavra substitui marcar a fala inteira como errada (o servidor faz o mesmo).
+  if (sim && fala.legenda_errada) {
+    fala.legenda_errada = false;
+    avisar("A fala voltou para a conta: só a palavra anulada ficou de fora.");
+  }
   for (const doModo of Object.values(respostas)) doModo[indice]?.anular(posicao, sim);
 }
 

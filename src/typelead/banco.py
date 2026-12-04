@@ -140,18 +140,41 @@ MIGRACOES = (
         PRIMARY KEY (fala_id, posicao)
     );
     """,
+    """
+    -- Antes de anular uma palavra só, a saída era marcar a fala inteira como legenda
+    -- errada. Com uma palavra anulada, a fala volta para a conta.
+    UPDATE falas SET legenda_errada = 0 WHERE id IN (SELECT fala_id FROM anuladas);
+    """,
 )
+
+# A tentativa acertou: o `acertou` guardado na hora, ou, se a pessoa anulou depois
+# as palavras que errou ("Ooooh"), todos os outros itens certos. Vale para uma
+# linha de `tentativas`.
+ACERTOU = """
+    (
+        tentativas.acertou
+        OR EXISTS (SELECT 1 FROM itens WHERE tentativa_id = tentativas.id)
+           AND NOT EXISTS (
+               SELECT 1 FROM itens
+               WHERE tentativa_id = tentativas.id AND tipo <> 'certa'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM anuladas
+                     WHERE anuladas.fala_id = tentativas.fala_id AND anuladas.posicao = itens.posicao
+                 )
+           )
+    )
+"""
 
 # Feita: acertada, com ou sem o texto à mostra, ou tentada até ver a resposta.
 # Acertada: sem ajuda. Valem para uma linha de `falas`.
-FEITA = """
+FEITA = f"""
     EXISTS (
         SELECT 1 FROM tentativas
         WHERE fala_id = falas.id
-          AND (acertou OR rodada IN (SELECT rodada FROM desistencias))
+          AND ({ACERTOU} OR rodada IN (SELECT rodada FROM desistencias))
     )
 """
-ACERTADA = "EXISTS (SELECT 1 FROM tentativas WHERE fala_id = falas.id AND acertou AND NOT com_ajuda)"
+ACERTADA = f"EXISTS (SELECT 1 FROM tentativas WHERE fala_id = falas.id AND {ACERTOU} AND NOT com_ajuda)"
 
 # O item de uma tentativa é de uma palavra anulada depois. Precisa de `itens` e
 # `tentativas` na consulta.
@@ -417,6 +440,8 @@ class Banco:
                     "INSERT OR REPLACE INTO anuladas (fala_id, posicao, forma) VALUES (?, ?, ?)",
                     (numero, posicao, normalizar(palavra)),
                 )
+                # Anular a palavra substitui marcar a fala inteira como errada.
+                conexao.execute("UPDATE falas SET legenda_errada = 0 WHERE id = ?", (numero,))
             else:
                 conexao.execute("DELETE FROM anuladas WHERE fala_id = ? AND posicao = ?", (numero, posicao))
         return True
@@ -484,10 +509,10 @@ class Banco:
         hoje = hoje or date.today()
         with self._usar() as conexao:
             linhas = conexao.execute(
-                """
+                f"""
                 SELECT date(criada_em, 'localtime') AS dia, COUNT(DISTINCT fala_id) AS certas
                 FROM (
-                    SELECT criada_em, fala_id FROM tentativas WHERE acertou AND NOT com_ajuda
+                    SELECT criada_em, fala_id FROM tentativas WHERE {ACERTOU} AND NOT com_ajuda
                     UNION ALL
                     SELECT criada_em, fala_id FROM revisoes WHERE nota > 1
                 )

@@ -374,3 +374,52 @@ def test_palavra_anulada_vem_com_a_fala(banco):
     assert banco.anular(primeira, 0, "The", False)
     assert banco.abrir_video("abcdefghijk")["falas"][0]["anuladas"] == [1]
     assert not banco.anular(999, 0, "x", True)
+
+
+def test_erro_so_na_palavra_anulada_depois_vira_acerto(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    # Errou só o "kettle" (posição 1); o resto, certo. Sem ajuda.
+    banco.salvar_tentativa(tentativa(primeira, "certa", "faltou"))
+    fala = banco.abrir_video("abcdefghijk")["falas"][0]
+    assert (fala["feita"], fala["acertada"]) == (False, False)
+    assert banco.resumo()["hoje"] == 0
+    banco.anular(primeira, 1, "kettle.", True)
+    fala = banco.abrir_video("abcdefghijk")["falas"][0]
+    assert (fala["feita"], fala["acertada"]) == (True, True)
+    assert banco.recentes()[0]["acertadas"] == 1
+    assert banco.resumo()["hoje"] == 1
+    banco.anular(primeira, 1, "kettle.", False)
+    assert banco.abrir_video("abcdefghijk")["falas"][0]["acertada"] is False
+
+
+def test_erro_em_outra_palavra_continua_erro(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    banco.salvar_tentativa(tentativa(primeira, "trocada", "faltou"))
+    banco.anular(primeira, 1, "kettle.", True)
+    assert banco.abrir_video("abcdefghijk")["falas"][0]["acertada"] is False
+
+
+def test_anular_uma_palavra_tira_a_marca_de_legenda_errada(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    banco.marcar_legenda_errada(primeira, True)
+    banco.anular(primeira, 1, "kettle.", True)
+    assert banco.abrir_video("abcdefghijk")["falas"][0]["legenda_errada"] is False
+
+
+def test_a_migracao_conserta_fala_marcada_errada_com_palavra_anulada(tmp_path):
+    caminho = tmp_path / "typelead.db"
+    antigo = Banco(caminho)
+    salvar(antigo)
+    primeira, segunda = ids(antigo)
+    # O estado de antes: as duas marcas juntas na primeira; a segunda, só errada.
+    antigo._conexao.execute("INSERT INTO anuladas VALUES (?, 1, 'kettle')", (primeira,))
+    antigo._conexao.execute("UPDATE falas SET legenda_errada = 1")
+    antigo._conexao.execute(f"PRAGMA user_version = {len(modulo.MIGRACOES) - 1}")
+    antigo._conexao.commit()
+    antigo.fechar()
+    novo = Banco(caminho)
+    assert [f["legenda_errada"] for f in novo.abrir_video("abcdefghijk")["falas"]] == [False, True]
+    novo.fechar()
