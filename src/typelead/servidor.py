@@ -89,6 +89,11 @@ class LegendaErradaRecebida(BaseModel):
     errada: bool
 
 
+class AnuladaRecebida(BaseModel):
+    anulada: bool
+    palavra: str = Field(min_length=1, max_length=200)
+
+
 class PosicaoRecebida(BaseModel):
     posicao: int = Field(ge=0, le=50_000)
 
@@ -268,6 +273,11 @@ def criar_app(
     @app.put("/api/falas/{numero}/legenda-errada", status_code=204)
     def marcar_legenda_errada(numero: int, recebida: LegendaErradaRecebida):
         if not banco.marcar_legenda_errada(numero, recebida.errada):
+            raise HTTPException(404, "Esta fala não está salva.")
+
+    @app.put("/api/falas/{numero}/anuladas/{posicao}", status_code=204)
+    def anular_palavra(numero: int, posicao: Annotated[int, NoCaminho(ge=0, le=2000)], recebida: AnuladaRecebida):
+        if not banco.anular(numero, posicao, recebida.palavra, recebida.anulada):
             raise HTTPException(404, "Esta fala não está salva.")
 
     @app.post("/api/falas/{numero}/traducao")

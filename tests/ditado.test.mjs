@@ -101,3 +101,12 @@ test("ver a tradução antes do acerto fica registrado; depois, não", () => {
   depois.traduziu();
   assert.equal(depois.medidas(0).traduziu, false);
 });
+
+test("no texto livre, a anulada não precisa ser digitada", () => {
+  const resposta = new Resposta("Ooooh, I need somebody", new Set([0]));
+  resposta.escrever("I need somebody");
+  resposta.conferir();
+  assert.ok(resposta.acertou);
+  assert.ok(new Resposta("Ooooh!", new Set([0])).semPalavras);
+  assert.ok(!new Resposta("Ooooh, yes", new Set([0])).semPalavras);
+});

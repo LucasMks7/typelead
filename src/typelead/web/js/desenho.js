@@ -14,6 +14,12 @@ export function marcar({ tipo, esperada, digitada }, mostrada, ordem = 0) {
   // A cor não chega a todos: o tipo do erro também vai em texto para o leitor de tela.
   const explicar = (texto) => marca.append(criar("span", texto, { className: "oculto", lang: "pt-BR" }));
 
+  // Anulada pela pessoa: aparece como foi dita, apagada, e não conta.
+  if (tipo === "anulada") {
+    explicar(" fora da conta: ");
+    marca.append(criar("span", esperada));
+    return marca;
+  }
   if (tipo === "certa" || tipo === "pendente") {
     marca.append(criar("span", esperada || digitada));
     return marca;

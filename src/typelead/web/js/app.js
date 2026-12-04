@@ -39,10 +39,14 @@ const ORIGENS = {
   arquivo: "Legenda do seu arquivo",
 };
 
+// As palavras que a pessoa anulou nesta fala, pela posição.
+const anuladasDe = (fala) => new Set(fala.anuladas ?? []);
+
 const MODOS = {
-  oculto: (fala) => new Lacunas(fala.texto),
-  lacunas: (fala) => new Lacunas(fala.texto, escolherOcultas(separar(fala.texto).map(({ texto }) => pesos.get(texto) ?? 1))),
-  livre: (fala) => new Resposta(fala.texto),
+  oculto: (fala) => new Lacunas(fala.texto, undefined, anuladasDe(fala)),
+  lacunas: (fala) =>
+    new Lacunas(fala.texto, escolherOcultas(separar(fala.texto).map(({ texto }) => pesos.get(texto) ?? 1)), anuladasDe(fala)),
+  livre: (fala) => new Resposta(fala.texto, anuladasDe(fala)),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -429,6 +433,8 @@ function atualizar() {
   const errada = Boolean(pratica.fala.legenda_errada);
   $("legenda-errada").setAttribute("aria-pressed", String(errada));
   $("legenda-errada").disabled = pratica.fala.id === undefined;
+  $("anular").disabled = pratica.fala.id === undefined;
+  $("anular").setAttribute("aria-pressed", String(anuladasDe(pratica.fala).size > 0));
 
   for (const bloco of blocosDaFita()) {
     const { acertada, feita, legenda_errada } = pratica.falas[bloco.dataset.indice];
@@ -623,7 +629,10 @@ function salvarTentativa(resposta) {
     texto: resposta.texto,
     com_ajuda: resposta.comAjuda,
     ...resposta.medidas(performance.now()),
-    itens: resposta.itens.map(({ tipo, posicao, esperada, digitada }) => ({ tipo, posicao, esperada, digitada })),
+    // A palavra anulada não é guardada: não conta para nada.
+    itens: resposta.itens
+      .filter(({ tipo }) => tipo !== "anulada")
+      .map(({ tipo, posicao, esperada, digitada }) => ({ tipo, posicao, esperada, digitada })),
   };
   receberErros(resposta, () => enviarJson("/api/tentativas", tentativa));
 }
@@ -739,6 +748,41 @@ $("legenda-errada").addEventListener("click", () => {
   salvar(() => enviarJson(`/api/falas/${fala.id}/legenda-errada`, { errada: fala.legenda_errada }, "PUT"));
   avisar(fala.legenda_errada ? "Fala fora da conta e do banco de palavras. Avançar passa por cima dela." : "");
   atualizar();
+});
+// Anular uma palavra só da fala: a lista mostra o texto, então vale como ajuda.
+function mostrarAnulaveis() {
+  const { fala } = pratica;
+  const anuladas = anuladasDe(fala);
+  const botoes = separar(fala.texto).map(({ texto }, posicao) => {
+    const botao = criar("button", texto, { type: "button", className: "anulavel" });
+    botao.setAttribute("aria-pressed", String(anuladas.has(posicao)));
+    botao.addEventListener("click", () => anular(posicao, texto));
+    return botao;
+  });
+  $("anulaveis").replaceChildren(...botoes);
+}
+
+function anular(posicao, palavra) {
+  const { fala, indice } = pratica;
+  if (fala.id === undefined) return;
+  const anuladas = anuladasDe(fala);
+  const anulada = !anuladas.has(posicao);
+  if (anulada) anuladas.add(posicao);
+  else anuladas.delete(posicao);
+  fala.anuladas = [...anuladas].sort((a, b) => a - b);
+  salvar(() => enviarJson(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada, palavra }, "PUT"));
+  // As respostas desta fala são refeitas com a palavra fora (ou de volta). O que
+  // foi digitado recomeça, e o texto já foi visto na lista.
+  for (const doModo of Object.values(respostas)) doModo[indice] = undefined;
+  respostaAtual().mostrou();
+  mostrarAnulaveis();
+  atualizar();
+}
+
+$("anulacao").addEventListener("toggle", ({ newState }) => {
+  if (newState !== "open" || !pratica) return;
+  if (!respostaAtual().acertou) respostaAtual().mostrou();
+  mostrarAnulaveis();
 });
 $("buscar-de-novo").addEventListener("click", () => {
   $("legenda").hidePopover();

@@ -6,6 +6,7 @@ export const QUANDO_CORRIGIR = ["enter", "digitando"];
 
 export class Resposta {
   #fala;
+  #anuladas;
   #texto = "";
   #conferido = null;
   #itens = null;
@@ -21,8 +22,10 @@ export class Resposta {
   /** Une as tentativas seguidas na mesma fala. */
   rodada = crypto.randomUUID();
 
-  constructor(fala) {
+  /** `anuladas`: as posições das palavras que a pessoa tirou da conta. */
+  constructor(fala, anuladas = new Set()) {
     this.#fala = fala;
+    this.#anuladas = anuladas;
   }
 
   get texto() {
@@ -58,7 +61,7 @@ export class Resposta {
 
   /** Não há o que digitar nesta fala. */
   get semPalavras() {
-    return separar(this.#fala).length === 0;
+    return separar(this.#fala).length <= this.#anuladas.size;
   }
 
   escrever(texto) {
@@ -71,11 +74,11 @@ export class Resposta {
   }
 
   corrigirTexto() {
-    return corrigir(this.#fala, this.#texto);
+    return corrigir(this.#fala, this.#texto, this.#anuladas);
   }
 
   parcial() {
-    return corrigirParcial(this.#fala, this.#texto);
+    return corrigirParcial(this.#fala, this.#texto, this.#anuladas);
   }
 
   conferir() {

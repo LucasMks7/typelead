@@ -118,6 +118,8 @@ Maiúscula, pontuação e acento não contam em nenhum modo. Com palavras escond
 - `well-known` vale `well known`, e `sooooo` vale `so`.
 - Grafias diferentes, como `colour` e `color`, contam como erro.
 
+Quando o texto inteiro está errado, **Legenda errada** tira a fala da conta. Quando só uma palavra não serve para treinar, como um "Ooooh" cantado, **Anular palavra** tira só ela: a palavra fica à mostra, não precisa ser digitada e sai de Suas palavras e da Revisão, junto com as tentativas antigas.
+
 Vídeos cujo dono não permite incorporação tocam pela extensão do Chrome. A página de validação do player e do som fica em `/validacao.html`.
 
 ## Links aceitos

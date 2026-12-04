@@ -358,3 +358,19 @@ def test_resumo_vazio(banco):
     resumo = banco.resumo(HOJE)
     assert (resumo["hoje"], resumo["dias_seguidos"], len(resumo["semana"])) == (0, 0, 7)
     assert resumo["semana"][-1]["dia"] == "2026-03-10"
+
+
+def test_palavra_anulada_vem_com_a_fala(banco):
+    salvar(banco)
+    primeira, _ = ids(banco)
+    assert banco.abrir_video("abcdefghijk")["falas"][0]["anuladas"] == []
+    assert banco.anular(primeira, 1, "Kettle.", True)
+    assert banco.anular(primeira, 0, "The", True)
+    assert banco.anular(primeira, 1, "Kettle.", True), "anular de novo não duplica"
+    falas = banco.abrir_video("abcdefghijk")["falas"]
+    assert [fala["anuladas"] for fala in falas] == [[0, 1], []]
+    forma = banco._conexao.execute("SELECT forma FROM anuladas WHERE posicao = 1").fetchone()[0]
+    assert forma == "kettle"
+    assert banco.anular(primeira, 0, "The", False)
+    assert banco.abrir_video("abcdefghijk")["falas"][0]["anuladas"] == [1]
+    assert not banco.anular(999, 0, "x", True)

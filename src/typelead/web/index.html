@@ -130,6 +130,7 @@
             <button id="mostrar" type="button" title="Mostrar ou esconder o texto (Ctrl+Enter)" aria-pressed="false">Mostrar texto</button>
             <button id="traduzir" type="button" title="Mostrar ou esconder a tradução (Ctrl+I)" aria-pressed="false">Tradução</button>
             <button id="legenda-errada" type="button" class="discreto" title="O texto não é o que se ouve: a fala sai da conta e do banco de palavras" aria-pressed="false">Legenda errada</button>
+            <button id="anular" type="button" class="discreto" popovertarget="anulacao" title="Tirar da conta uma palavra só, como um &quot;Ooooh&quot; cantado">Anular palavra</button>
           </div>
 
           <div class="ajustes">
@@ -188,6 +189,12 @@
         <button id="buscar-de-novo" type="button">Buscar no YouTube de novo</button>
         <label class="botao" for="arquivo">Abrir arquivo SRT ou VTT</label>
       </div>
+    </div>
+
+    <div id="anulacao" class="folha" popover aria-labelledby="anulacao-titulo">
+      <h2 id="anulacao-titulo">Anular palavras desta fala</h2>
+      <p>Escolha o que não é palavra para treinar, como um som do cantor. Ela fica à mostra, não precisa ser digitada e sai das suas palavras. Clique de novo para desfazer.</p>
+      <div id="anulaveis" class="anulaveis" lang="en"></div>
     </div>
 
     <dialog id="fim" class="folha" aria-labelledby="fim-titulo">

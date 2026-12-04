@@ -201,6 +201,12 @@ function alinhar(esperadas, digitadas) {
         if (iguais(esperadas.slice(i, i + a), digitadas.slice(j, j + b))) tentar(a, b, "certa", 0);
       }
       if (i < esperadas.length && j < digitadas.length) tentar(1, 1, "trocada", custoDeTroca(esperadas[i], digitadas[j]));
+      if (i < esperadas.length && esperadas[i].anulada) {
+        // A palavra anulada pela pessoa ("Ooooh"): pular não custa, e o que for
+        // digitado no lugar dela custa só pela diferença.
+        tentar(1, 0, "anulada", 0);
+        if (j < digitadas.length) tentar(1, 1, "anulada", custoDeTroca(esperadas[i], digitadas[j]) - 0.7);
+      }
       if (i < esperadas.length) tentar(1, 0, "faltou", CUSTO_DE_FALTAR);
       if (j < digitadas.length) tentar(0, 1, "sobrou", CUSTO_DE_SOBRAR);
     }
@@ -226,12 +232,20 @@ function caminho(tabela, esperadas, digitadas, i, j) {
   return itens;
 }
 
+/** As palavras da fala, com as anuladas (pela posição) marcadas. */
+function esperadasDe(fala, anuladas) {
+  const esperadas = separar(fala);
+  for (const [i, palavra] of esperadas.entries()) palavra.anulada = anuladas.has(i);
+  return esperadas;
+}
+
 /**
  * Compara a fala inteira. Devolve itens na ordem da fala, cada um com o `tipo`:
- * "certa", "trocada", "faltou" (não foi digitada) ou "sobrou" (não foi dita).
+ * "certa", "trocada", "faltou" (não foi digitada), "sobrou" (não foi dita) ou
+ * "anulada" (a pessoa tirou a palavra da conta). `anuladas`: as posições.
  */
-export function corrigir(fala, digitado) {
-  const esperadas = separar(fala);
+export function corrigir(fala, digitado, anuladas = new Set()) {
+  const esperadas = esperadasDe(fala, anuladas);
   const digitadas = separar(digitado);
   return caminho(alinhar(esperadas, digitadas), esperadas, digitadas, esperadas.length, digitadas.length);
 }
@@ -240,9 +254,9 @@ export function corrigir(fala, digitado) {
  * Corrige só as palavras já terminadas com espaço, sem cobrar o resto da fala.
  * "pendente" é a que pode ser o começo de uma contração: "do", quando foi dito "don't".
  */
-export function corrigirParcial(fala, digitado) {
+export function corrigirParcial(fala, digitado, anuladas = new Set()) {
   const terminado = digitado.match(/^[\s\S]*\s/)?.[0] ?? "";
-  const esperadas = separar(fala);
+  const esperadas = esperadasDe(fala, anuladas);
   const digitadas = separar(terminado);
   const tabela = alinhar(esperadas, digitadas);
   const fim = digitadas.length;
@@ -270,6 +284,6 @@ export function resumir(itens) {
     certas: somar(["certa"]),
     total: somar(["certa", "trocada", "faltou"]),
     sobras: itens.filter((i) => i.tipo === "sobrou").length,
-    acertou: itens.every((i) => i.tipo === "certa"),
+    acertou: itens.every((i) => i.tipo === "certa" || i.tipo === "anulada"),
   };
 }

@@ -29,15 +29,18 @@ export class Lacunas extends Resposta {
   #palavras;
   #ocultas;
 
-  /** `ocultas`: quais palavras esconder, pela ordem na fala. Sem ele, todas. */
-  constructor(fala, ocultas) {
-    super(fala);
+  /**
+   * `ocultas`: quais palavras esconder, pela ordem na fala. Sem ele, todas.
+   * `anuladas`: as que a pessoa tirou da conta; ficam sempre à mostra.
+   */
+  constructor(fala, ocultas, anuladas = new Set()) {
+    super(fala, anuladas);
     this.#palavras = separar(fala.normalize("NFC")).map(({ texto, colada }, i) => ({
       texto,
       posicao: i,
       colada,
       letras: letrasDe(texto),
-      oculta: !ocultas || ocultas.has(i),
+      oculta: (!ocultas || ocultas.has(i)) && !anuladas.has(i),
     }));
     // "&" e "%" não têm letra para digitar.
     for (const palavra of this.#palavras) palavra.oculta &&= palavra.letras.length > 0;

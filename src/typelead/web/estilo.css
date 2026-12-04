@@ -1342,3 +1342,19 @@ kbd {
 [data-extensao] #abrir {
   display: none;
 }
+
+/* Anular palavra: a palavra fora da conta e a lista para escolher. */
+.palavra.anulada {
+  opacity: 0.5;
+}
+
+.anulaveis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.anulavel[aria-pressed="true"] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}

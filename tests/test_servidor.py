@@ -311,6 +311,20 @@ def test_marca_a_legenda_errada(pasta):
     assert cliente.put(caminho, json={}).status_code == 422
 
 
+def test_anula_uma_palavra_da_fala(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    assert fala["anuladas"] == []
+    caminho = f"/api/falas/{fala['id']}/anuladas/1"
+    assert cliente.put(caminho, json={"anulada": True, "palavra": "Ooooh"}).status_code == 204
+    assert cliente.post("/api/videos", json=LINK).json()["falas"][0]["anuladas"] == [1]
+    assert cliente.put(caminho, json={"anulada": False, "palavra": "Ooooh"}).status_code == 204
+    assert cliente.post("/api/videos", json=LINK).json()["falas"][0]["anuladas"] == []
+    assert cliente.put("/api/falas/999/anuladas/1", json={"anulada": True, "palavra": "x"}).status_code == 404
+    assert cliente.put(f"/api/falas/{fala['id']}/anuladas/-1", json={"anulada": True, "palavra": "x"}).status_code == 422
+    assert cliente.put(caminho, json={"anulada": True, "palavra": ""}).status_code == 422
+
+
 def test_continua_de_onde_parou(pasta):
     cliente = com_busca(pasta, ACHADO)
     cliente.post("/api/videos", json=LINK)

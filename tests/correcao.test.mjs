@@ -170,3 +170,36 @@ test("cada item diz qual palavra da fala ele é", () => {
   const posicoes = corrigir("I do not know why", "I don't why now").map((i) => [i.tipo, i.posicao]);
   assert.deepEqual(posicoes, [["certa", 0], ["certa", 1], ["faltou", 3], ["certa", 4], ["sobrou", 5]]);
 });
+
+// Uma palavra anulada pela pessoa ("Ooooh", posição 0) não conta.
+const ANULADA = new Set([0]);
+const FALA_CANTADA = "Ooooh, I need somebody";
+
+test("a palavra anulada pode ficar de fora sem erro", () => {
+  const itens = corrigir(FALA_CANTADA, "I need somebody", ANULADA);
+  assert.deepEqual(tipos(itens), ["anulada:Ooooh,/", "certa:I/I", "certa:need/need", "certa:somebody/somebody"]);
+  const resumo = resumir(itens);
+  assert.ok(resumo.acertou);
+  assert.equal(resumo.total, 3, "a anulada não entra no total");
+});
+
+test("o que se digita no lugar da anulada também vale", () => {
+  assert.ok(resumir(corrigir(FALA_CANTADA, "oh I need somebody", ANULADA)).acertou);
+  assert.ok(resumir(corrigir(FALA_CANTADA, "Ooooh I need somebody", ANULADA)).acertou);
+});
+
+test("a anulada não engole uma palavra de verdade", () => {
+  // "need" foi esquecido: o "I" não vai para a vaga da anulada.
+  const itens = corrigir(FALA_CANTADA, "I somebody", ANULADA);
+  assert.deepEqual(tipos(itens), ["anulada:Ooooh,/", "certa:I/I", "faltou:need/", "certa:somebody/somebody"]);
+  assert.ok(!resumir(itens).acertou);
+});
+
+test("sem anular, a mesma fala cobra a palavra", () => {
+  assert.ok(!resumir(corrigir(FALA_CANTADA, "I need somebody")).acertou);
+});
+
+test("a correção parcial também pula a anulada", () => {
+  const itens = corrigirParcial(FALA_CANTADA, "I need ", ANULADA);
+  assert.deepEqual(tipos(itens), ["anulada:Ooooh,/", "certa:I/I", "certa:need/need"]);
+});

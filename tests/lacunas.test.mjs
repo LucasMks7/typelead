@@ -170,3 +170,18 @@ test("a posição é a da palavra na fala, e não entre as escondidas", () => {
   const l = com("cups", "Bring two cups.", new Set([2]));
   assert.deepEqual(l.corrigirTexto().map((i) => [i.esperada, i.posicao]), [["cups.", 2]]);
 });
+
+test("a palavra anulada fica à mostra, mesmo com tudo oculto", () => {
+  const l = new Lacunas("Ooooh, bring two cups.", undefined, new Set([0]));
+  const vista = l.vista();
+  assert.equal(vista[0].oculta, null);
+  assert.equal(vista[0].texto, "Ooooh,");
+  l.escrever("bring two cups");
+  l.conferir();
+  assert.ok(l.acertou);
+  assert.deepEqual(l.itens.map((item) => item.posicao), [1, 2, 3], "a anulada não vira item");
+});
+
+test("anular todas as palavras deixa a fala sem o que digitar", () => {
+  assert.ok(new Lacunas("Ooooh!", undefined, new Set([0])).semPalavras);
+});

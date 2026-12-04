@@ -236,3 +236,18 @@ def test_trocar_a_legenda_mantem_as_palavras(banco):
     praticar(banco, "castle", "kettle")
     banco.salvar_video("abcdefghijk", "Chá", "Canal", 10.0, True, "arquivo", [Fala(0, 2, "Other.")])
     assert banco.palavras()[0]["texto"] == "The kettle."
+
+
+def test_palavra_anulada_nao_entra_no_banco_de_palavras(banco):
+    praticar(banco, "castle", "kettle")
+    banco.anular(1, 1, "kettle.", True)
+    assert banco.palavras() == []
+    assert banco.situacoes() == {}
+    banco.anular(1, 1, "kettle.", False)
+    assert banco.palavras()[0]["forma"] == "kettle"
+
+
+def test_anular_uma_posicao_nao_tira_as_outras_palavras_da_fala(banco):
+    praticar(banco, "castle", "kettle")
+    banco.anular(1, 0, "The", True)
+    assert banco.palavras()[0]["forma"] == "kettle"

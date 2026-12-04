@@ -245,3 +245,13 @@ def test_o_cartao_sobrevive_ao_programa_fechado(tmp_path, relogio):
     relogio.dia = 3
     assert revisar(banco) > primeiro
     banco.fechar()
+
+
+def test_palavra_anulada_sai_da_revisao_com_as_revisoes_antigas(banco, relogio):
+    errar(banco, "kettle")
+    relogio.dia = 1
+    revisar(banco, acertou=False)
+    banco.anular(1, 1, "kettle", True)
+    relogio.dia = 5
+    assert vencidas(banco, relogio) == []
+    assert banco.situacoes() == {}

@@ -129,6 +129,17 @@ MIGRACOES = (
     -- banco de palavras.
     ALTER TABLE falas ADD COLUMN legenda_errada INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    -- Uma palavra que a pessoa tirou da conta, como um "Ooooh" cantado: fica à
+    -- mostra na fala e sai do banco de palavras. A forma serve às revisões, que
+    -- não guardam a posição.
+    CREATE TABLE anuladas (
+        fala_id INTEGER NOT NULL REFERENCES falas (id),
+        posicao INTEGER NOT NULL,
+        forma TEXT NOT NULL,
+        PRIMARY KEY (fala_id, posicao)
+    );
+    """,
 )
 
 # Feita: acertada, com ou sem o texto à mostra, ou tentada até ver a resposta.
@@ -141,6 +152,15 @@ FEITA = """
     )
 """
 ACERTADA = "EXISTS (SELECT 1 FROM tentativas WHERE fala_id = falas.id AND acertou AND NOT com_ajuda)"
+
+# O item de uma tentativa é de uma palavra anulada depois. Precisa de `itens` e
+# `tentativas` na consulta.
+ANULADO = """
+    EXISTS (
+        SELECT 1 FROM anuladas
+        WHERE anuladas.fala_id = tentativas.fala_id AND anuladas.posicao = itens.posicao
+    )
+"""
 
 # Como foi cada palavra em cada rodada: uma linha por erro que conta e por acerto
 # sem ajuda. Digitação não é falta de palavra. "Não sei dizer" só conta se a pessoa
@@ -156,6 +176,7 @@ OCORRENCIAS = f"""
         FROM itens JOIN tentativas ON tentativas.id = tentativa_id
         WHERE tipo IN ('trocada', 'faltou') AND forma GLOB '*[a-z]*'
           AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
+          AND NOT {ANULADO}
     ),
     erros AS (
         SELECT * FROM ultimos_erros
@@ -177,11 +198,16 @@ OCORRENCIAS = f"""
         FROM itens JOIN tentativas ON tentativas.id = tentativa_id
         WHERE tipo = 'certa' AND NOT com_ajuda AND forma GLOB '*[a-z]*'
           AND fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
+          AND NOT {ANULADO}
           -- No texto livre, um item pode valer por duas palavras: "going to".
           AND NOT (modo = 'livre' AND instr(esperada, ' '))
         UNION ALL
         SELECT forma, 'revisao ' || id, nota = 1, criada_em FROM revisoes
         WHERE fala_id NOT IN (SELECT id FROM falas WHERE legenda_errada)
+          AND NOT EXISTS (
+              SELECT 1 FROM anuladas
+              WHERE anuladas.fala_id = revisoes.fala_id AND anuladas.forma = revisoes.forma
+          )
     ),
     por_rodada AS (
         SELECT forma, rodada, MAX(errou) AS errou, MAX(criada_em) AS quando
@@ -331,7 +357,8 @@ class Banco:
             falas = conexao.execute(
                 f"""
                 SELECT falas.id, inicio, fim, falas.texto, traducao, legenda_errada,
-                       {ACERTADA} AS acertada, {FEITA} AS feita
+                       {ACERTADA} AS acertada, {FEITA} AS feita,
+                       (SELECT json_group_array(posicao) FROM anuladas WHERE fala_id = falas.id) AS anuladas
                 FROM falas
                 WHERE video_id = ? AND versao = ?
                 ORDER BY ordem
@@ -349,6 +376,7 @@ class Banco:
             "falas": [
                 dict(fala)
                 | {campo: bool(fala[campo]) for campo in ("acertada", "feita", "legenda_errada")}
+                | {"anuladas": sorted(json.loads(fala["anuladas"]))}
                 for fala in falas
             ],
         }
@@ -378,6 +406,20 @@ class Banco:
             return (
                 conexao.execute("UPDATE falas SET legenda_errada = ? WHERE id = ?", (errada, numero)).rowcount > 0
             )
+
+    def anular(self, numero: int, posicao: int, palavra: str, anulada: bool) -> bool:
+        """Tira (ou devolve) uma palavra da fala da conta. Devolve se a fala existe."""
+        with self._usar() as conexao:
+            if conexao.execute("SELECT 1 FROM falas WHERE id = ?", (numero,)).fetchone() is None:
+                return False
+            if anulada:
+                conexao.execute(
+                    "INSERT OR REPLACE INTO anuladas (fala_id, posicao, forma) VALUES (?, ?, ?)",
+                    (numero, posicao, normalizar(palavra)),
+                )
+            else:
+                conexao.execute("DELETE FROM anuladas WHERE fala_id = ? AND posicao = ?", (numero, posicao))
+        return True
 
     def marcar_posicao(self, identificador: str, posicao: int) -> bool:
         """Devolve se o vídeo existe."""
