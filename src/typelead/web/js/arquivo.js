@@ -1,7 +1,7 @@
 // Vídeo do próprio computador: toca na tag <video>, direto do disco. O arquivo não
 // é copiado nem enviado; só vai ao servidor se a pessoa pedir a transcrição.
 
-import { deveParar } from "./medidas.js";
+import { PlayerDeVideo } from "./video.js";
 
 const PREFIXO = "pc-";
 const PEDACO = 1024 * 1024;
@@ -36,16 +36,13 @@ const ERROS = {
 };
 
 /** A mesma conversa do Player do YouTube, para a prática não saber a diferença. */
-export class PlayerDoArquivo {
-  #video;
+export class PlayerDoArquivo extends PlayerDeVideo {
   #endereco;
-  #vez = 0;
   #erro;
 
   /** `video`: a tag; nos testes, um objeto que se comporta como ela. */
   static async criar(video, arquivo, enderecar = (blob) => URL.createObjectURL(blob)) {
-    const player = new PlayerDoArquivo();
-    player.#video = video;
+    const player = new PlayerDoArquivo(video);
     player.#endereco = enderecar(arquivo);
     video.preload = "auto";
     video.playsInline = true;
@@ -67,69 +64,19 @@ export class PlayerDoArquivo {
     return player;
   }
 
-  get tempo() {
-    return this.#video.currentTime;
-  }
-
-  get duracao() {
-    return Number.isFinite(this.#video.duration) ? this.#video.duration : 0;
-  }
-
   get impedimento() {
     return this.#erro;
   }
 
-  silenciar(sim) {
-    this.#video.muted = sim;
-  }
-
-  /**
-   * Toca uma fala e para no fim dela. Chamar de novo cancela a anterior. Devolve
-   * "fim", "pausada" ou "cancelada", como o Player do YouTube.
-   */
   async tocarFala(inicio, fim, velocidade = 1) {
     if (this.#erro) throw this.#erro;
-    this.#vez += 1;
-    const vez = this.#vez;
-    const video = this.#video;
-    video.playbackRate = velocidade;
-    video.currentTime = inicio;
-    // Aqui não há atraso de rede: o tempo muda na hora, e a pausa também.
-    return new Promise((resolver, rejeitar) => {
-      let parando = false;
-      const encerrar = (acao, valor) => {
-        clearInterval(relogio);
-        video.removeEventListener("pause", pausou);
-        video.removeEventListener("ended", acabou);
-        acao(valor);
-      };
-      const pausou = () => !parando && encerrar(resolver, "pausada");
-      const acabou = () => encerrar(resolver, "fim");
-      const relogio = setInterval(() => {
-        if (vez !== this.#vez) return encerrar(resolver, "cancelada");
-        if (!deveParar(video.currentTime, fim)) return undefined;
-        parando = true;
-        video.pause();
-        return encerrar(resolver, "fim");
-      }, 10);
-      video.addEventListener("pause", pausou);
-      video.addEventListener("ended", acabou);
-      Promise.resolve(video.play()).catch((erro) => {
-        // Outra fala pedida no meio: o play antigo é interrompido, e tudo bem.
-        if (vez === this.#vez) encerrar(rejeitar, erro);
-      });
-    });
-  }
-
-  async pausar() {
-    this.#video.pause();
+    return super.tocarFala(inicio, fim, velocidade);
   }
 
   destruir() {
-    this.#vez += 1;
-    this.#video.pause();
-    this.#video.removeAttribute("src");
-    this.#video.load?.();
+    this.parar();
+    this.video.removeAttribute("src");
+    this.video.load?.();
     URL.revokeObjectURL?.(this.#endereco);
   }
 }

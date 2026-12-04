@@ -56,6 +56,15 @@ O vídeo é reconhecido pelo conteúdo, não pelo nome. O navegador não guarda 
 
 Em **Corrigir**, dá para escolher **enquanto digito**. Com palavras escondidas, a correção é letra por letra; no texto livre, cada palavra é corrigida ao apertar espaço, sem revelar a resposta.
 
+### Vídeo que só toca no YouTube
+
+Alguns donos proíbem que o vídeo toque fora do site do YouTube. Para esses, há a extensão do Chrome, na pasta `extensao/`: a prática aparece no painel lateral, ao lado do vídeo, que toca na própria página do YouTube.
+
+1. Em `chrome://extensions`, ligue o **Modo do desenvolvedor** e clique em **Carregar sem compactação**. Escolha a pasta `extensao`.
+2. Com o typelead aberto, abra o vídeo no YouTube e clique no ícone do typelead (no quebra-cabeça da barra).
+
+O painel acompanha o vídeo da aba. Se o YouTube tocar uma dublagem automática, a extensão troca para o áudio original antes de cada fala. Anúncios tocam primeiro, e a fala espera. Pelo painel ainda não dá para transcrever pelo som: para vídeos sem legenda, use um arquivo de legenda. As medidas estão em [docs/extensao.md](docs/extensao.md).
+
 ### Para manter o ritmo
 
 O topo mostra quantas falas você acertou hoje, sem ver o texto, e a meta de 20. A partir de duas, aparece a sequência de falas certas de primeira. A página inicial mostra a semana, os dias seguidos e os últimos vídeos. Os sons podem ser desligados no topo. Se o sistema pede menos movimento, não há animação.
@@ -109,7 +118,7 @@ Maiúscula, pontuação e acento não contam em nenhum modo. Com palavras escond
 - `well-known` vale `well known`, e `sooooo` vale `so`.
 - Grafias diferentes, como `colour` e `color`, contam como erro.
 
-Vídeos cujo dono não permite incorporação ainda não funcionam. A página de validação do player e do som fica em `/validacao.html`.
+Vídeos cujo dono não permite incorporação tocam pela extensão do Chrome. A página de validação do player e do som fica em `/validacao.html`.
 
 ## Links aceitos
 
@@ -155,7 +164,10 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/api.js`, `fechado.js` | Os pedidos ao servidor e o que fazer quando ele está fechado |
 | `src/typelead/web/js/gravador.js` | Grava o som da aba |
 | `src/typelead/web/js/player.js` | Conversa com o player do YouTube e toca um trecho exato |
-| `src/typelead/web/js/arquivo.js` | O vídeo do computador: o mesmo papel do player, na tag `<video>`, e o identificador pelo conteúdo |
+| `src/typelead/web/js/video.js` | Toca uma fala numa tag `<video>`: a do vídeo do computador e a da página do YouTube |
+| `src/typelead/web/js/arquivo.js` | O vídeo do computador e o identificador pelo conteúdo |
+| `src/typelead/web/js/extensao.js` | O player da prática no painel: pede à extensão que toque a fala no YouTube |
+| `extensao/` | A extensão do Chrome: o painel (`painel.js`), quem toca na página (`tocador.js`, com cópias de `video.js` e `medidas.js`) e a troca para o áudio original (`original.js`) |
 | `src/typelead/web/js/medidas.js` | Contas puras, testadas fora do navegador |
 | `src/typelead/web/js/app.js` | A tela de prática |
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |
@@ -171,6 +183,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | [docs/transcricao.md](docs/transcricao.md) | O que foi medido na transcrição |
 | [docs/divisao.md](docs/divisao.md) | O que foi medido na divisão das falas |
 | [docs/traducao.md](docs/traducao.md) | O que foi medido na tradução |
+| [docs/extensao.md](docs/extensao.md) | O que foi medido na extensão do Chrome |
 
 ## Licença
 

@@ -7,6 +7,7 @@ import "./fechado.js";
 import { ligarCampo } from "./campo.js";
 import { separar } from "./correcao.js";
 import { criar, desenharErro, desenharPalavra, marcar } from "./desenho.js";
+import { PlayerDaExtensao, naExtensao } from "./extensao.js";
 import { QUANDO_CORRIGIR, Resposta } from "./ditado.js";
 import { Gravacao, pedirSomDaAba } from "./gravador.js";
 import { escreverLetreiro, mostrarRecentes, mostrarResumo, mostrarSemana } from "./inicio.js";
@@ -25,6 +26,11 @@ import {
   trechoParaOuvir,
 } from "./pratica.js";
 import { tocar } from "./sons.js";
+
+// No painel da extensão, o vídeo toca na página do YouTube ao lado. Guardado já,
+// porque o endereço perde o "extensao" quando o vídeo abre.
+const EXTENSAO = naExtensao();
+if (EXTENSAO) document.body.dataset.extensao = "";
 
 const ORIGENS = {
   autor: "",
@@ -98,17 +104,24 @@ async function abrir(link, novo = false, insistindo = false) {
     document.title = `${achado.titulo} — typelead`;
     history.replaceState(null, "", `?v=${achado.id}`);
     $("ambiente").style.backgroundImage = `url("https://i.ytimg.com/vi/${achado.id}/hqdefault.jpg")`;
-    if (!achado.incorporavel) {
-      avisar("O dono deste vídeo só permite tocá-lo no site do YouTube. O typelead ainda não consegue praticar com ele.", true);
+    if (!achado.incorporavel && !EXTENSAO) {
+      avisar(
+        "O dono deste vídeo só permite tocá-lo no site do YouTube. Abra o vídeo lá e clique no ícone do typelead, a extensão do Chrome.",
+        true,
+      );
       return;
     }
 
     irParaTela("sala");
-    const alvo = document.createElement("div");
-    $("palco").replaceChildren(alvo);
-    const criado = await Player.criar(alvo, achado.id, (erro) => {
-      if (vez === abertura && erro.definitivo) falhou(erro);
-    });
+    let criado;
+    if (EXTENSAO) criado = await PlayerDaExtensao.criar(achado.id);
+    else {
+      const alvo = document.createElement("div");
+      $("palco").replaceChildren(alvo);
+      criado = await Player.criar(alvo, achado.id, (erro) => {
+        if (vez === abertura && erro.definitivo) falhou(erro);
+      });
+    }
     if (vez !== abertura) {
       criado.destruir();
       return;
@@ -241,6 +254,8 @@ function pedirTexto(motivo) {
   $("motivo").textContent = motivo ?? "";
   $("duracao-do-som").textContent = duracao ? ` (${relogio(duracao)})` : "";
   const local = ehDoComputador(video.id);
+  // Gravar o som da aba do YouTube pelo painel ainda não foi feito.
+  $("transcrever").parentElement.hidden = EXTENSAO;
   $("como-pelo-som").hidden = local;
   $("como-pelo-arquivo").hidden = !local;
   $("sem-legenda").hidden = false;

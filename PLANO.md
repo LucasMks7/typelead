@@ -71,7 +71,7 @@ A API oficial do YouTube não resolve a legenda: ela só permite baixá-la a que
 
 **Provado na sessão 41:** o Chrome inclui o som do player incorporado na gravação da aba ([docs/player.md](docs/player.md)).
 
-**Ainda não provado:** se a extensão consegue controlar a página do YouTube (sessão 56).
+**Provado na sessão 56:** a extensão controla a tag `<video>` da página do YouTube com a mesma precisão do vídeo do computador, troca a dublagem automática pelo áudio original e espera os anúncios ([docs/extensao.md](docs/extensao.md)). Falta o painel aberto pelo ícone no Chrome do Lucas.
 
 ## Dados principais
 
@@ -105,7 +105,8 @@ São regras simples, que podem ser explicadas e testadas. A medida de sucesso é
 | --- | --- |
 | O YouTube recusar o pedido da legenda | Transcrever pelo som da aba ou abrir um arquivo de legenda |
 | O som gravado da aba não dar uma boa transcrição | Medir na sessão 44; a gravação em si já foi validada |
-| O dono do vídeo proibir a incorporação | Detectar o erro do player e avisar logo ao adicionar; a extensão resolve na sessão 56 |
+| O dono do vídeo proibir a incorporação | Avisar ao abrir e praticar pela extensão, no painel ao lado do vídeo |
+| O YouTube tocar uma dublagem automática no lugar do inglês | A extensão troca para a faixa original antes de cada fala. No player incorporado, ainda não verificado |
 | Erro 153 do player, por falta do cabeçalho `Referer` | Servir por HTTP, nunca por `file://`. Testado: não ocorre |
 | O player parar fora do ponto exato | Medido: até 9 ms de atraso, sem precisar de margem ([docs/player.md](docs/player.md)) |
 | Legenda fora de sincronia com o áudio | Ajuste de atraso por vídeo |

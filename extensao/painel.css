@@ -1,0 +1,51 @@
+/* As mesmas cores da tela do typelead: amarelo de legenda sobre fundo escuro. */
+:root {
+  color-scheme: dark;
+  --fundo: #0d1214;
+  --texto: #e9edee;
+  --amarelo: #ffd84d;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+
+iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.recado {
+  padding: 2rem 1.5rem;
+}
+
+.marca {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.marca b {
+  color: var(--amarelo);
+}
+
+#texto {
+  white-space: pre-line;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--amarelo);
+  color: var(--fundo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

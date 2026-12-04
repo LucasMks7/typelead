@@ -1335,3 +1335,10 @@ kbd {
   outline: 0;
   border-color: var(--destaque);
 }
+
+/* No painel da extensão: o vídeo já está na página do YouTube, ao lado, e o vídeo
+   praticado é sempre o da aba; por isso some o campo do link. */
+[data-extensao] .palco,
+[data-extensao] #abrir {
+  display: none;
+}
