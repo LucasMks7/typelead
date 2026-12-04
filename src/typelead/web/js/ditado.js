@@ -64,6 +64,27 @@ export class Resposta {
     return separar(this.#fala).length <= this.#anuladas.size;
   }
 
+  /** As posições das palavras anuladas. */
+  get anuladas() {
+    return this.#anuladas;
+  }
+
+  /**
+   * Tira (ou devolve) uma palavra da conta. O que foi digitado fica; a correção
+   * anterior deixa de valer e é refeita no próximo Enter.
+   */
+  anular(posicao, sim) {
+    if (sim) this.#anuladas.add(posicao);
+    else this.#anuladas.delete(posicao);
+    this.descorrigir();
+  }
+
+  /** A correção anterior deixa de valer: as palavras em jogo mudaram. */
+  descorrigir() {
+    this.#itens = null;
+    this.#conferido = null;
+  }
+
   escrever(texto) {
     this.#texto = this.arrumar(texto);
   }

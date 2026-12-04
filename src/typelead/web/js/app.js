@@ -433,8 +433,6 @@ function atualizar() {
   const errada = Boolean(pratica.fala.legenda_errada);
   $("legenda-errada").setAttribute("aria-pressed", String(errada));
   $("legenda-errada").disabled = pratica.fala.id === undefined;
-  $("anular").disabled = pratica.fala.id === undefined;
-  $("anular").setAttribute("aria-pressed", String(anuladasDe(pratica.fala).size > 0));
 
   for (const bloco of blocosDaFita()) {
     const { acertada, feita, legenda_errada } = pratica.falas[bloco.dataset.indice];
@@ -449,8 +447,14 @@ function atualizar() {
 
 const blocosDaFita = () => [...$("fita").querySelectorAll("button")];
 
-/** O texto da fala: escondido, corrigido ou à mostra. */
+/** O texto da fala e, se ligada, a faixa de ajuste da palavra escolhida. */
 function atualizarFala() {
+  desenharFala();
+  mostrarAjuste();
+}
+
+/** O texto da fala: escondido, corrigido ou à mostra. */
+function desenharFala() {
   const resposta = respostaAtual();
   const { mostrada } = pratica;
   $("placar").textContent = placar(resposta, mostrada);
@@ -470,8 +474,24 @@ function atualizarFala() {
 
   const palavras = pratica.quantasPalavras;
   $("fala").classList.toggle("escondida", !itens && !mostrada);
-  if (itens) $("fala").replaceChildren(...itens.flatMap((item, i) => [marcar(item, mostrada, 3 * i), " "]));
-  else if (mostrada) $("fala").textContent = pratica.fala.texto;
+  if (itens) {
+    $("fala").replaceChildren(
+      ...itens.flatMap((item, i) => {
+        const marca = marcar(item, mostrada, 3 * i);
+        // Só a palavra da fala, uma por vez, pode ser ajustada.
+        if (item.palavras === 1) marca.dataset.posicao = item.posicao;
+        return [marca, " "];
+      }),
+    );
+  } else if (mostrada) {
+    $("fala").replaceChildren(
+      ...separar(pratica.fala.texto).flatMap(({ texto, colada }, posicao) => {
+        const marca = criar("span", texto, { className: "palavra" });
+        marca.dataset.posicao = posicao;
+        return colada || posicao === 0 ? [marca] : [" ", marca];
+      }),
+    );
+  }
   else $("fala").textContent = `${palavras} ${palavras === 1 ? "palavra" : "palavras"}. Ouça quantas vezes precisar.`;
   // O leitor de tela precisa saber que o texto é em inglês.
   if (itens || mostrada) $("fala").lang = "en";
@@ -749,40 +769,86 @@ $("legenda-errada").addEventListener("click", () => {
   avisar(fala.legenda_errada ? "Fala fora da conta e do banco de palavras. Avançar passa por cima dela." : "");
   atualizar();
 });
-// Anular uma palavra só da fala: a lista mostra o texto, então vale como ajuda.
-function mostrarAnulaveis() {
-  const { fala } = pratica;
-  const anuladas = anuladasDe(fala);
-  const botoes = separar(fala.texto).map(({ texto }, posicao) => {
-    const botao = criar("button", texto, { type: "button", className: "anulavel" });
-    botao.setAttribute("aria-pressed", String(anuladas.has(posicao)));
-    botao.addEventListener("click", () => anular(posicao, texto));
-    return botao;
-  });
-  $("anulaveis").replaceChildren(...botoes);
+// Ajustar palavras: com o modo ligado, o clique numa palavra da fala a escolhe, e a
+// faixa abaixo oferece mostrar, esconder ou anular. Nada é sorteado de novo, e o
+// que foi digitado fica. Só a anulação é salva; mostrar e esconder valem para esta
+// tentativa, como o sorteio das lacunas.
+const ajuste = { ligado: false, posicao: null, indice: null };
+
+function mostrarAjuste() {
+  if (!pratica) return;
+  if (ajuste.indice !== pratica.indice) Object.assign(ajuste, { posicao: null, indice: pratica.indice });
+  $("ajustar").setAttribute("aria-pressed", String(ajuste.ligado));
+  $("fala").classList.toggle("ajustando", ajuste.ligado);
+  $("ajuste").hidden = !ajuste.ligado;
+  for (const marcada of $("fala").querySelectorAll(".escolhida")) marcada.classList.remove("escolhida");
+  const botoes = { mostrar: false, esconder: false, anular: false, desfazer: false };
+  const resposta = respostaAtual();
+  const lacunas = resposta instanceof Lacunas;
+  const palavras = separar(pratica.fala.texto);
+  let texto;
+  if (!lacunas && !$("fala").querySelector("[data-posicao]")) {
+    texto = "No texto livre, as palavras aparecem depois de corrigir ou de mostrar o texto.";
+  } else if (ajuste.posicao === null) {
+    texto = "Clique numa palavra da fala.";
+  } else {
+    const { posicao } = ajuste;
+    $("fala").querySelector(`[data-posicao="${posicao}"]`)?.classList.add("escolhida");
+    const estado = lacunas ? resposta.estado(posicao) : resposta.anuladas.has(posicao) ? "anulada" : "a-mostra";
+    // A palavra escondida não é dita aqui: a faixa só conta as letras.
+    const letras = palavras[posicao].texto.replace(/[^\p{L}\p{N}]/gu, "").length;
+    const nome = estado === "oculta" ? `A palavra ${posicao + 1} (${letras} ${letras === 1 ? "letra" : "letras"})` : `"${palavras[posicao].texto}"`;
+    texto = `${nome}${estado === "anulada" ? " está fora da conta." : estado === "oculta" ? " está escondida." : " está à mostra."}`;
+    botoes.mostrar = estado === "oculta";
+    botoes.esconder = lacunas && estado === "a-mostra" && resposta.escondivel(posicao);
+    botoes.anular = estado !== "anulada";
+    botoes.desfazer = estado === "anulada";
+  }
+  $("ajuste-qual").textContent = texto;
+  for (const [nome, visivel] of Object.entries(botoes)) $(`ajuste-${nome}`).hidden = !visivel;
 }
 
-function anular(posicao, palavra) {
+/** A anulação vale para a fala: é salva e chega às respostas de todos os modos. */
+function anularPalavra(sim) {
   const { fala, indice } = pratica;
-  if (fala.id === undefined) return;
+  const { posicao } = ajuste;
+  if (fala.id === undefined) return avisar("Esta fala ainda não foi salva.", true);
   const anuladas = anuladasDe(fala);
-  const anulada = !anuladas.has(posicao);
-  if (anulada) anuladas.add(posicao);
+  if (sim) anuladas.add(posicao);
   else anuladas.delete(posicao);
   fala.anuladas = [...anuladas].sort((a, b) => a - b);
-  salvar(() => enviarJson(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada, palavra }, "PUT"));
-  // As respostas desta fala são refeitas com a palavra fora (ou de volta). O que
-  // foi digitado recomeça, e o texto já foi visto na lista.
-  for (const doModo of Object.values(respostas)) doModo[indice] = undefined;
-  respostaAtual().mostrou();
-  mostrarAnulaveis();
+  const palavra = separar(fala.texto)[posicao].texto;
+  salvar(() => enviarJson(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada: sim, palavra }, "PUT"));
+  for (const doModo of Object.values(respostas)) doModo[indice]?.anular(posicao, sim);
+}
+
+function ajustar(acao) {
+  const resposta = respostaAtual();
+  if (acao === "mostrar") {
+    resposta.esconder(ajuste.posicao, false);
+    // Uma palavra revelada antes do acerto é uma ajuda; esconder mais, não.
+    resposta.mostrou();
+  } else if (acao === "esconder") resposta.esconder(ajuste.posicao, true);
+  else anularPalavra(acao === "anular");
   atualizar();
 }
 
-$("anulacao").addEventListener("toggle", ({ newState }) => {
-  if (newState !== "open" || !pratica) return;
-  if (!respostaAtual().acertou) respostaAtual().mostrou();
-  mostrarAnulaveis();
+$("ajustar").addEventListener("click", () => {
+  ajuste.ligado = !ajuste.ligado;
+  ajuste.posicao = null;
+  atualizar();
+  if (!ajuste.ligado) $("digitado").focus();
+});
+$("ajuste-pronto").addEventListener("click", () => $("ajustar").click());
+for (const acao of ["mostrar", "esconder", "anular", "desfazer"]) {
+  $(`ajuste-${acao}`).addEventListener("click", () => ajustar(acao));
+}
+$("fala").addEventListener("click", ({ target }) => {
+  if (!ajuste.ligado) return;
+  const palavra = target.closest("[data-posicao]");
+  if (!palavra) return;
+  ajuste.posicao = Number(palavra.dataset.posicao);
+  mostrarAjuste();
 });
 $("buscar-de-novo").addEventListener("click", () => {
   $("legenda").hidePopover();
@@ -792,6 +858,7 @@ ligarCampo({
   campo: $("digitado"),
   fala: $("fala"),
   resposta: () => pratica && respostaAtual(),
+  ajustando: () => ajuste.ligado,
   aoMudar: (mudanca) => {
     nova = mudanca.nova ?? nova;
     // Nas lacunas, digitar com a resposta à mostra volta aos pontos.

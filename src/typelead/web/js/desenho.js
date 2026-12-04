@@ -42,9 +42,16 @@ export function marcar({ tipo, esperada, digitada }, mostrada, ordem = 0) {
  * Uma palavra das lacunas. `ordem`: quantas letras vieram antes, para a onda da
  * correção; `nova`: a letra recém-digitada, que salta.
  */
-export function desenharPalavra(palavra, { mostrada, cursor, itens, ordem, nova }) {
-  const { oculta, texto, sinais, letras, tipo } = palavra;
-  if (oculta === null) return criar("span", texto, { className: "palavra a-mostra" });
+export function desenharPalavra(palavra, opcoes) {
+  const marca = desenharLacunada(palavra, opcoes);
+  // Para ajustar a palavra com um clique: mostrar, esconder ou anular.
+  marca.dataset.posicao = palavra.posicao;
+  return marca;
+}
+
+function desenharLacunada(palavra, { mostrada, cursor, itens, ordem, nova }) {
+  const { oculta, texto, sinais, letras, tipo, anulada } = palavra;
+  if (oculta === null) return criar("span", texto, { className: `palavra a-mostra${anulada ? " anulada" : ""}` });
   if (mostrada) {
     // A palavra certa, ou a digitada riscada e a certa.
     if (tipo) return marcar({ tipo, esperada: texto, digitada: itens?.[oculta]?.digitada ?? "" }, true, ordem);

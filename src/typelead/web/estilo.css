@@ -1343,18 +1343,37 @@ kbd {
   display: none;
 }
 
-/* Anular palavra: a palavra fora da conta e a lista para escolher. */
+/* Ajustar palavras: a palavra fora da conta, o modo ligado e a faixa. */
 .palavra.anulada {
   opacity: 0.5;
 }
 
-.anulaveis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.fala.ajustando [data-posicao] {
+  cursor: pointer;
+  border-radius: 0.3rem;
+  outline: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
+  outline-offset: 0.15rem;
 }
 
-.anulavel[aria-pressed="true"] {
-  text-decoration: line-through;
-  opacity: 0.6;
+.fala.ajustando .escolhida {
+  outline: 2px solid var(--destaque);
+}
+
+.ajuste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.ajuste[hidden],
+.ajuste button[hidden] {
+  display: none;
+}
+
+#ajuste-qual {
+  flex-basis: 100%;
+  text-align: center;
 }

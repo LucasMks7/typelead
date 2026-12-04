@@ -185,3 +185,46 @@ test("a palavra anulada fica à mostra, mesmo com tudo oculto", () => {
 test("anular todas as palavras deixa a fala sem o que digitar", () => {
   assert.ok(new Lacunas("Ooooh!", undefined, new Set([0])).semPalavras);
 });
+
+test("anular uma lacuna não mexe nas outras nem no que foi digitado", () => {
+  const l = new Lacunas("Oh company ooooh baby", new Set([1, 2, 3]));
+  l.escrever("compny ooo bab");
+  l.anular(2, true);
+  assert.equal(l.estado(2), "anulada");
+  assert.equal(l.estado(0), "a-mostra", "a que estava à mostra continua");
+  assert.deepEqual(l.partes, ["compny", "bab"], "cada lacuna guarda o seu texto");
+  assert.equal(l.vista()[2].anulada, true);
+  l.anular(2, false);
+  assert.equal(l.estado(2), "oculta");
+  assert.deepEqual(l.partes, ["compny", "", "bab"]);
+});
+
+test("esconder uma palavra à mostra e mostrar uma escondida", () => {
+  const l = new Lacunas("Bring two cups.", new Set([0]));
+  l.escrever("brin");
+  l.esconder(2, true);
+  assert.deepEqual(l.partes, ["brin", ""]);
+  l.esconder(0, false);
+  assert.deepEqual(l.partes, [""], "a palavra mostrada leva junto o que tinha nela");
+  assert.equal(l.estado(0), "a-mostra");
+  assert.equal(l.vista()[0].posicao, 0);
+});
+
+test("mudar as palavras invalida a correção anterior", () => {
+  const l = new Lacunas("Ooooh baby", undefined);
+  l.escrever("oh baby");
+  l.conferir();
+  assert.ok(!l.acertou);
+  l.anular(0, true);
+  assert.equal(l.itens, null);
+  l.escrever("baby");
+  l.conferir();
+  assert.ok(l.acertou);
+});
+
+test("palavra sem letras não pode ser escondida", () => {
+  const l = new Lacunas("Rock & roll", new Set());
+  l.esconder(1, true);
+  assert.equal(l.estado(1), "a-mostra");
+  assert.ok(!l.escondivel(1));
+});

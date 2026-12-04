@@ -110,3 +110,15 @@ test("no texto livre, a anulada não precisa ser digitada", () => {
   assert.ok(new Resposta("Ooooh!", new Set([0])).semPalavras);
   assert.ok(!new Resposta("Ooooh, yes", new Set([0])).semPalavras);
 });
+
+test("no texto livre, anular depois de corrigir mantém o digitado", () => {
+  const resposta = new Resposta("Ooooh, I need somebody");
+  resposta.escrever("I need somebody");
+  resposta.conferir();
+  assert.ok(!resposta.acertou);
+  resposta.anular(0, true);
+  assert.equal(resposta.texto, "I need somebody");
+  assert.equal(resposta.itens, null);
+  resposta.conferir();
+  assert.ok(resposta.acertou);
+});

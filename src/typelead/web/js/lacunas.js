@@ -47,6 +47,48 @@ export class Lacunas extends Resposta {
     this.#ocultas = this.#palavras.filter((palavra) => palavra.oculta);
   }
 
+  /** "oculta", "a-mostra" ou "anulada". */
+  estado(posicao) {
+    if (this.anuladas.has(posicao)) return "anulada";
+    return this.#palavras[posicao]?.oculta ? "oculta" : "a-mostra";
+  }
+
+  /** Dá para esconder? Sem letras ("&"), não há o que digitar. */
+  escondivel(posicao) {
+    return (this.#palavras[posicao]?.letras.length ?? 0) > 0;
+  }
+
+  /**
+   * Esconde ou mostra uma palavra, sem mexer nas outras: o que já foi digitado em
+   * cada lacuna continua nela.
+   */
+  esconder(posicao, sim) {
+    const palavra = this.#palavras[posicao];
+    if (!palavra || (sim && !this.escondivel(posicao))) return;
+    this.#mudar(() => {
+      palavra.oculta = sim;
+    });
+  }
+
+  /** Anulada, a palavra fica à mostra; ao desfazer, volta a ser lacuna. */
+  anular(posicao, sim) {
+    const palavra = this.#palavras[posicao];
+    if (!palavra) return;
+    this.#mudar(() => {
+      super.anular(posicao, sim);
+      palavra.oculta = !sim && this.escondivel(posicao);
+    });
+  }
+
+  #mudar(mudanca) {
+    const antes = new Map(this.#ocultas.map((palavra, i) => [palavra.posicao, this.partes[i]]));
+    mudanca();
+    this.#ocultas = this.#palavras.filter((palavra) => palavra.oculta);
+    const texto = this.#ocultas.map((palavra) => antes.get(palavra.posicao) ?? "").join(" ").trimEnd();
+    super.escrever(texto);
+    this.descorrigir();
+  }
+
   get semPalavras() {
     return this.#ocultas.length === 0;
   }
@@ -114,7 +156,9 @@ export class Lacunas extends Resposta {
     const { partes, itens } = this;
     let oculta = -1;
     return this.#palavras.map((palavra) => {
-      if (!palavra.oculta) return { oculta: null, texto: palavra.texto, colada: palavra.colada, sinais: [] };
+      const { posicao } = palavra;
+      const anulada = this.anuladas.has(posicao);
+      if (!palavra.oculta) return { oculta: null, posicao, anulada, texto: palavra.texto, colada: palavra.colada, sinais: [] };
       oculta += 1;
       const digitadas = [...partes[oculta]];
       const conferida = itens?.[oculta].digitada === partes[oculta];
@@ -128,7 +172,7 @@ export class Lacunas extends Resposta {
         // A letra certa toma a forma da fala: a maiúscula e o acento.
         return simples(digitada) === simples(sinal) ? { sinal, estado: "certa" } : { sinal: digitada, estado: "errada" };
       });
-      return { oculta, texto: palavra.texto, colada: palavra.colada, sinais, letras: palavra.letras.length, tipo: conferida ? itens[oculta].tipo : null };
+      return { oculta, posicao, texto: palavra.texto, colada: palavra.colada, sinais, letras: palavra.letras.length, tipo: conferida ? itens[oculta].tipo : null };
     });
   }
 }

@@ -7,7 +7,7 @@ import { Lacunas } from "./lacunas.js";
  * `resposta`: devolve a resposta atual, se houver. `aoMudar({ digitando, nova })`:
  * redesenhar; `nova` é a letra recém-digitada, se foi só uma.
  */
-export function ligarCampo({ campo, fala, resposta, aoMudar }) {
+export function ligarCampo({ campo, fala, resposta, aoMudar, ajustando = () => false }) {
   function escrever() {
     const atual = resposta();
     if (!atual) return;
@@ -57,7 +57,8 @@ export function ligarCampo({ campo, fala, resposta, aoMudar }) {
   });
 
   fala.addEventListener("click", ({ target }) => {
-    if (!(resposta() instanceof Lacunas)) return;
+    // Ajustando as palavras, o clique escolhe a palavra, não o lugar de digitar.
+    if (!(resposta() instanceof Lacunas) || ajustando()) return;
     const palavra = target.closest("[data-oculta]");
     campo.focus();
     if (palavra) irPara(Number(palavra.dataset.oculta));
