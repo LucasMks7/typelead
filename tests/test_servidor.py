@@ -95,6 +95,30 @@ def test_recusa_formulario_de_outro_site_mesmo_sem_origem(cliente):
     assert resposta.status_code == 403
 
 
+# Instalar no celular
+
+
+@pytest.mark.parametrize("pagina", ["/", "/palavras.html", "/revisao.html"])
+def test_as_paginas_podem_ser_instaladas_e_encolhem_com_o_teclado(cliente, pagina):
+    texto = cliente.get(pagina).text
+    assert '<link rel="manifest" href="manifest.json" />' in texto
+    assert "interactive-widget=resizes-content" in texto
+
+
+def test_o_manifesto_aponta_para_icones_que_existem_no_tamanho_dito(cliente):
+    resposta = cliente.get("/manifest.json")
+    assert resposta.headers["content-type"].startswith("application/json")
+    manifesto = resposta.json()
+    assert manifesto["display"] == "standalone"
+    assert {"192x192", "512x512"} <= {icone["sizes"] for icone in manifesto["icons"]}
+    for icone in manifesto["icons"]:
+        imagem = cliente.get(f"/{icone['src']}")
+        assert imagem.headers["content-type"] == "image/png"
+        # A largura e a altura ficam no começo do PNG.
+        largura, altura = (int.from_bytes(imagem.content[i : i + 4], "big") for i in (16, 20))
+        assert f"{largura}x{altura}" == icone["sizes"]
+
+
 # O celular, pelo Tailscale
 
 NO_CELULAR = "computador.tail1234.ts.net"

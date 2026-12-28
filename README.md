@@ -67,13 +67,14 @@ O painel acompanha o vídeo da aba. Se o YouTube tocar uma dublagem automática,
 
 ### No celular
 
-O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede privada do [Tailscale](https://tailscale.com/) (grátis para uso pessoal). O computador precisa estar ligado, com o typelead aberto. Toque na fala para abrir o teclado; tocar em **Ouvir** ou **Conferir** o deixa como está. Falta arrumar a tela para caber com o teclado aberto.
+O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede privada do [Tailscale](https://tailscale.com/) (grátis para uso pessoal). O computador precisa estar ligado, com o typelead aberto. Toque na fala para abrir o teclado; tocar em **Ouvir** ou **Conferir** o deixa como está. Com o teclado aberto, a tela mostra só o vídeo, a fala e os botões do momento; modo, velocidade e o resto ficam no botão **Opções**, com o teclado fechado.
 
 1. Instale o Tailscale no computador e no celular e entre com a mesma conta nos dois.
 2. Na página **DNS** do painel do Tailscale, ligue o **MagicDNS** e o **HTTPS Certificates**. O nome do computador entra em uma lista pública de certificados: se ele tiver o seu nome, troque antes. A lista não dá acesso a nada.
 3. No computador, rode `tailscale serve --bg 8765`. Ele mostra um endereço parecido com `https://computador.tail1234.ts.net` e continua valendo depois de reiniciar.
 4. Feche o typelead e abra com esse endereço, uma vez só: `typelead --celular https://computador.tail1234.ts.net`. Fica salvo; `typelead --sem-celular` desliga.
 5. Abra o endereço no Chrome do celular, com o Tailscale ligado.
+6. Para abrir como um app, sem a barra de endereço: menu **⋮** do Chrome, **Adicionar à tela inicial**.
 
 O typelead não tem login: quem entra é quem está na sua rede do Tailscale. Por isso ele só aceita esse nome e recusa o que vem do Funnel, o recurso que abriria o computador à internet. Se o contato cair no meio da prática, a página avisa, espera e salva o que faltou, desde que continue aberta.
 
@@ -188,6 +189,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |
 | `src/typelead/web/js/cartao.js`, `revisao.js` | Um trecho em revisão e a página de revisão |
 | `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão, com o teclado do computador ou do celular |
+| `src/typelead/web/js/opcoes.js` | Na tela estreita, leva as opções para uma folha; no computador, ficam à vista |
 | `src/typelead/web/js/toque.js` | O dedo no lugar do mouse: os botões não abrem nem fecham o teclado |
 | `src/typelead/web/js/palavras.js` | A página das palavras erradas |
 | `src/typelead/web/js/correcao.js` | Compara o digitado com a fala, palavra por palavra |

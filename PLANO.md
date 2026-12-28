@@ -124,7 +124,7 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 | O teclado do Android compõe a palavra, e as letras só apareciam nas lacunas depois do espaço | Feito: a fala é desenhada durante a composição, e o campo só é arrumado no fim dela |
 | Não havia botão para corrigir, só o Enter | Feito: botão Conferir, que muda para Ver resposta e Próxima |
 | Tocar em Ouvir abria o teclado | Feito: com o dedo, os botões não mudam o foco |
-| O teclado aberto cobre os controles e o placar | Vídeo menor e controles acima do teclado |
+| O teclado aberto cobria os controles e o placar | Feito: o teclado encolhe a página, e ela mostra só o vídeo, a fala e os botões do momento; o resto fica em Opções |
 | Um pedido repetido por falha da rede é salvo duas vezes, e um acerto passa a valer por dois | Um identificador por pedido, que o servidor reconhece |
 | A fila do que falta salvar vive na memória da aba, que o celular fecha quando quer | Guardar a fila no aparelho |
 

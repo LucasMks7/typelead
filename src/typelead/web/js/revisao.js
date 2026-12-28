@@ -4,7 +4,7 @@ import { enviarJson, insistir, pedir } from "./api.js";
 import { acaoDaTecla } from "./atalhos.js";
 import { ligarCampo } from "./campo.js";
 import { Cartao } from "./cartao.js";
-import { desenharPalavra } from "./desenho.js";
+import { desenharPalavra, mostrarCursor } from "./desenho.js";
 import "./fechado.js";
 import { Player } from "./player.js";
 import { VELOCIDADES } from "./pratica.js";
@@ -112,6 +112,7 @@ function desenhar() {
   });
   nova = null;
   $("fala").replaceChildren(...partes);
+  mostrarCursor($("fala"));
 }
 
 function mostrarEstado(texto) {

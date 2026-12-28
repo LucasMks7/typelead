@@ -1220,8 +1220,14 @@ kbd {
   font: 500 0.85rem var(--letras);
 }
 
-/* Tela larga e baixa: lado a lado, para caber sem rolar. */
-@media (min-width: 64rem) and (max-height: 53rem) {
+/* Só no celular. */
+.quebra,
+#abrir-opcoes {
+  display: none;
+}
+
+/* Tela larga e baixa, ou o celular deitado: lado a lado, para caber sem rolar. */
+@media (min-width: 64rem) and (max-height: 53rem), (min-width: 48.01rem) and (max-height: 30rem) {
   .sala {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     align-items: center;
@@ -1253,6 +1259,10 @@ kbd {
     flex-basis: 100%;
   }
 
+  .topo > .vaga:empty {
+    display: none;
+  }
+
   .inicio .vaga {
     flex-basis: auto;
   }
@@ -1276,6 +1286,301 @@ kbd {
     flex: 1 1 7rem;
     min-width: 0;
     padding-inline: 0.6rem;
+  }
+}
+
+/* Sem teclado de verdade, não há atalhos para mostrar. */
+@media (pointer: coarse) {
+  .atalhos {
+    display: none;
+  }
+}
+
+/* A sala no celular: uma tela só, que não rola. O vídeo em cima, a fala no meio e os
+   botões embaixo. O painel da extensão também é estreito, mas não tem vídeo. */
+@media (max-width: 48rem) {
+  body[data-tela="sala"]:not([data-extensao]) {
+    /* O que fica embaixo do vídeo precisa disto; o vídeo fica com o resto. */
+    --reserva: 25rem;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+
+    .topo {
+      flex-wrap: nowrap;
+      padding-block: 0.4rem;
+    }
+
+    /* Para abrir outro vídeo, o nome no topo leva ao início. */
+    .topo .vaga {
+      display: none;
+    }
+
+    main {
+      min-height: 0;
+      padding: 0;
+    }
+
+    .aviso {
+      margin: 0 0.75rem 0.5rem;
+    }
+
+    .sala {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .cena {
+      flex: none;
+      width: min(100%, calc((100dvh - var(--reserva)) * 16 / 9));
+      min-width: min(100%, 14rem);
+    }
+
+    .palco {
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .sob-o-video {
+      justify-content: center;
+      margin: 0.4rem 0.75rem 0;
+    }
+
+    .painel {
+      width: calc(100% - 1.5rem);
+    }
+
+    .pratica {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-height: 0;
+      padding: 0 0.75rem 0.5rem;
+    }
+
+    .quadro {
+      flex: 1 1 0;
+      display: grid;
+      align-content: safe center;
+      min-height: 5.4rem;
+      margin-top: 0.3rem;
+      padding: 0.4rem 0.6rem;
+      overflow-y: auto;
+    }
+
+    .fala {
+      min-height: 0;
+      font-size: 1.4rem;
+    }
+
+    .fala.com-lacunas {
+      line-height: 1.75;
+    }
+
+    .placar {
+      margin: 0.3rem 0;
+    }
+
+    /* Os motivos em uma linha, que corre para o lado. */
+    .motivos ul {
+      flex-wrap: nowrap;
+      justify-content: safe center;
+      margin-bottom: 0.4rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .motivos li {
+      flex: none;
+    }
+
+    .controles {
+      flex: none;
+    }
+
+    .quebra {
+      display: block;
+      flex-basis: 100%;
+    }
+
+    #abrir-opcoes {
+      display: inline-flex;
+    }
+
+    .fita {
+      flex: none;
+      height: 2.4rem;
+      margin: 0 0.75rem;
+      box-shadow: none;
+    }
+  }
+
+  /* As opções sobem de baixo, ao alcance do polegar. */
+  .opcoes {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding: 1.1rem 1rem 1.3rem;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .opcoes .ajustes {
+    display: grid;
+    justify-content: stretch;
+    gap: 0.9rem;
+    margin-top: 0.8rem;
+  }
+
+  /* No celular há espaço para dizer o nome de cada escolha. */
+  .opcoes .segmentos {
+    flex-wrap: wrap;
+    padding-top: 1.6rem;
+    border-radius: 0;
+    background: none;
+  }
+
+  .opcoes .segmentos legend {
+    width: auto;
+    height: auto;
+    margin-top: -1.6rem;
+    clip-path: none;
+    color: var(--tinta-fraca);
+  }
+
+  .opcoes .segmentos label {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .opcoes .segmentos span {
+    background: var(--relevo);
+    border-radius: 10px;
+    margin: 2px;
+  }
+
+  .opcoes .segmentos input:checked + span {
+    color: var(--sobre-legenda);
+    background: var(--legenda);
+    box-shadow: none;
+  }
+
+  .opcoes .acoes button {
+    flex: 1 1 auto;
+    min-height: 2.6rem;
+  }
+
+  .opcoes > .principal {
+    width: 100%;
+    margin-top: 1rem;
+  }
+}
+
+/* Com o teclado aberto, só o vídeo, a fala e os botões de agora. A altura sozinha não
+   basta: um celular pequeno é baixo mesmo com o teclado fechado. */
+@media (max-width: 48rem) and (max-height: 38rem) {
+  body[data-tela="sala"]:not([data-extensao]):has(#digitado:focus) {
+    --reserva: 11.8rem;
+
+    :is(.topo, .sob-o-video, .posicao, .fita, .quebra, .quebra ~ *),
+    .ajustes,
+    #nao-sei ~ * {
+      display: none;
+    }
+
+    .sala {
+      gap: 0;
+    }
+
+    .quadro {
+      min-height: 4.6rem;
+      padding-block: 0.1rem;
+    }
+
+    .fala {
+      font-size: 1.3rem;
+    }
+
+    .fala.com-lacunas {
+      line-height: 1.6;
+    }
+
+    .placar {
+      min-height: 0;
+      margin: 0.15rem 0;
+      font-size: 0.95rem;
+    }
+
+    .pratica {
+      padding-bottom: 0.35rem;
+    }
+  }
+}
+
+/* O celular deitado: vídeo de um lado, fala e botões do outro. Só este lado rola. */
+@media (min-width: 48.01rem) and (max-height: 30rem) and (pointer: coarse) {
+  body[data-tela="sala"]:not([data-extensao]) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+
+    :is(.topo, .fita, .sob-o-video) {
+      display: none;
+    }
+
+    main {
+      min-height: 0;
+      padding: 0.4rem 0.75rem;
+    }
+
+    .sala {
+      grid-template-rows: minmax(0, 1fr);
+      align-content: stretch;
+      gap: 0.75rem;
+      min-height: 0;
+    }
+
+    .cena {
+      width: min(100%, calc((100dvh - 0.8rem) * 16 / 9));
+    }
+
+    .pratica {
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    .quadro {
+      margin-top: 0.2rem;
+      padding: 0.3rem 0.6rem;
+    }
+
+    .fala {
+      min-height: 0;
+      font-size: 1.3rem;
+    }
+
+    .placar {
+      margin: 0.2rem 0;
+    }
+  }
+}
+
+/* Deitado e com o teclado aberto, sobra uma faixa. */
+@media (min-width: 48.01rem) and (max-height: 14rem) and (pointer: coarse) {
+  body[data-tela="sala"]:not([data-extensao]) {
+    .posicao,
+    .placar:empty {
+      display: none;
+    }
+
+    .fala.com-lacunas {
+      line-height: 1.5;
+    }
   }
 }
 

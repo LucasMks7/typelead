@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#eff3f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c1113" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="manifest.json" />
     <title>typelead</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1214'/%3E%3Crect x='5' y='21' width='14' height='4' rx='2' fill='%23ffd84d'/%3E%3Ccircle cx='23' cy='23' r='2' fill='%23ffd84d'/%3E%3Ccircle cx='28' cy='23' r='2' fill='%23ffd84d'/%3E%3C/svg%3E" />
     <link rel="preload" href="fontes/red-hat-mono.woff2" as="font" type="font/woff2" crossorigin />
@@ -27,7 +30,7 @@
         <button id="sons" type="button" class="icone" aria-pressed="true" aria-label="Sons de acerto e erro" title="Sons de acerto e erro">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path class="onda" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /><path class="corte" d="m17 9 5 6m0-6-5 6" /></svg>
         </button>
-        <button type="button" class="icone" popovertarget="ajuda" aria-label="Atalhos do teclado" title="Atalhos do teclado">
+        <button type="button" class="icone atalhos" popovertarget="ajuda" aria-label="Atalhos do teclado" title="Atalhos do teclado">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="contorno" d="M3 6.5h18v11H3z" /><path class="contorno" d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8" /></svg>
         </button>
       </div>
@@ -125,7 +128,7 @@
             <ul id="erros"></ul>
           </section>
 
-          <div class="controles">
+          <div id="controles" class="controles">
             <button id="voltar" type="button" class="icone" aria-label="Fala anterior" title="Fala anterior (↑)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="contorno" d="M15 5 8 12l7 7" /></svg>
             </button>
@@ -137,13 +140,15 @@
             <button id="avancar" type="button" class="icone" aria-label="Próxima fala" title="Próxima fala (↓)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="contorno" d="m9 5 7 7-7 7" /></svg>
             </button>
+            <span class="quebra" aria-hidden="true"></span>
             <button id="mostrar" type="button" title="Mostrar ou esconder o texto (Ctrl+Enter)" aria-pressed="false">Mostrar texto</button>
             <button id="traduzir" type="button" title="Mostrar ou esconder a tradução (Ctrl+I)" aria-pressed="false">Tradução</button>
+            <button id="abrir-opcoes" type="button" popovertarget="opcoes">Opções</button>
             <button id="legenda-errada" type="button" class="discreto" popovertarget="correcao-legenda" title="O texto não é o que se ouve: corrija ou tire a fala da conta" aria-pressed="false">Legenda errada</button>
             <button id="ajustar" type="button" class="discreto" aria-pressed="false" aria-controls="ajuste" title="Clique numa palavra da fala para mostrar, esconder ou anular (como um &quot;Ooooh&quot; cantado)">Ajustar palavras</button>
           </div>
 
-          <div class="ajustes">
+          <div id="ajustes" class="ajustes">
             <fieldset class="segmentos">
               <legend>Modo</legend>
               <label><input type="radio" name="modo" value="oculto" checked /><span>Tudo oculto</span></label>
@@ -178,6 +183,14 @@
     </main>
 
     <nav id="fita" class="fita" aria-label="Falas do vídeo" hidden></nav>
+
+    <!-- No celular, recebe as opções que no computador ficam à vista (js/opcoes.js). -->
+    <div id="opcoes" class="folha opcoes" popover aria-labelledby="opcoes-titulo">
+      <h2 id="opcoes-titulo">Opções</h2>
+      <div id="opcoes-escolhas"></div>
+      <div id="opcoes-acoes" class="acoes"></div>
+      <button type="button" class="principal" popovertarget="opcoes" popovertargetaction="hide">Pronto</button>
+    </div>
 
     <div id="ajuda" class="folha" popover>
       <h2>Atalhos do teclado</h2>

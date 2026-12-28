@@ -6,12 +6,13 @@ import { acaoDaTecla } from "./atalhos.js";
 import "./fechado.js";
 import { ligarCampo } from "./campo.js";
 import { levarAnuladas, separar } from "./correcao.js";
-import { criar, desenharErro, desenharPalavra, marcar } from "./desenho.js";
+import { criar, desenharErro, desenharPalavra, marcar, mostrarCursor } from "./desenho.js";
 import { PlayerDaExtensao, naExtensao } from "./extensao.js";
 import { QUANDO_CORRIGIR, Resposta } from "./ditado.js";
 import { Gravacao, pedirSomDaAba } from "./gravador.js";
 import { escreverLetreiro, mostrarRecentes, mostrarResumo, mostrarSemana } from "./inicio.js";
 import { Lacunas, escolherOcultas } from "./lacunas.js";
+import { ligarOpcoes } from "./opcoes.js";
 import { Player } from "./player.js";
 import {
   ENTRE_AS_FALAS,
@@ -32,6 +33,8 @@ import { comDedo, manterTeclado, voltarAoDitado } from "./toque.js";
 // porque o endereço perde o "extensao" quando o vídeo abre.
 const EXTENSAO = naExtensao();
 if (EXTENSAO) document.body.dataset.extensao = "";
+// O painel da extensão é estreito, mas tem teclado e mouse.
+else ligarOpcoes();
 
 const ORIGENS = {
   autor: "",
@@ -260,8 +263,11 @@ function pedirTexto(motivo) {
   $("motivo").textContent = motivo ?? "";
   $("duracao-do-som").textContent = duracao ? ` (${relogio(duracao)})` : "";
   const local = ehDoComputador(video.id);
-  // Gravar o som da aba do YouTube pelo painel ainda não foi feito.
-  $("transcrever").parentElement.hidden = EXTENSAO;
+  // Gravar o som da aba do YouTube pelo painel ainda não foi feito, e o Chrome do
+  // celular não grava abas.
+  const semGravar = !local && !navigator.mediaDevices?.getDisplayMedia;
+  $("transcrever").parentElement.hidden = EXTENSAO || semGravar;
+  if (semGravar) $("motivo").append(" Para transcrever pelo som, abra este vídeo no typelead do computador; depois, ele aparece aqui.");
   $("como-pelo-som").hidden = local;
   $("como-pelo-arquivo").hidden = !local;
   $("sem-legenda").hidden = false;
@@ -476,7 +482,10 @@ function desenharFala() {
   const comLacunas = resposta instanceof Lacunas;
   $("fala").classList.toggle("com-lacunas", comLacunas && !resposta.semPalavras);
   $("digitado").classList.toggle("oculto", comLacunas);
-  if (comLacunas && !resposta.semPalavras) return desenharLacunas(resposta, mostrada);
+  if (comLacunas && !resposta.semPalavras) {
+    desenharLacunas(resposta, mostrada);
+    return mostrarCursor($("fala"));
+  }
 
   desenhado = undefined;
   $("fala").classList.remove("acertou", "errou");
@@ -548,10 +557,12 @@ function animarCorrecao(classe) {
 function placar(resposta, mostrada) {
   if (!resposta.conferida) return "";
   const { certas, total, sobras } = resposta.resumo;
-  const seguir = pratica.ultima ? "É a última fala do vídeo." : "Enter vai para a próxima.";
+  // Com o dedo, o botão já diz o que vem a seguir, e a linha precisa ser curta.
+  const seguir = pratica.ultima ? "É a última fala do vídeo." : comDedo() ? "" : "Enter vai para a próxima.";
   if (resposta.acertou) return `Tudo certo${resposta.comAjuda ? ", com o texto à mostra" : ""}. ${seguir}`;
   const pontos = `${certas} de ${total} certas${sobras ? `, ${sobras} a mais` : ""}.`;
-  return mostrada ? `${pontos} ${seguir}` : `${pontos} Corrija e aperte Enter, ou só Enter para ver a resposta.`;
+  if (mostrada) return `${pontos} ${seguir}`;
+  return `${pontos} ${comDedo() ? "Corrija ou veja a resposta." : "Corrija e aperte Enter, ou só Enter para ver a resposta."}`;
 }
 
 let vezDeOuvir = 0;
@@ -847,7 +858,7 @@ function mostrarAjuste() {
   if (!lacunas && !$("fala").querySelector("[data-posicao]")) {
     texto = "No texto livre, as palavras aparecem depois de corrigir ou de mostrar o texto.";
   } else if (ajuste.posicao === null) {
-    texto = "Clique numa palavra da fala.";
+    texto = "Escolha uma palavra da fala.";
   } else {
     const { posicao } = ajuste;
     $("fala").querySelector(`[data-posicao="${posicao}"]`)?.classList.add("escolhida");

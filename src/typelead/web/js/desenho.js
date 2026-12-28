@@ -79,6 +79,17 @@ function desenharLacunada(palavra, { mostrada, cursor, itens, ordem, nova }) {
   return marca;
 }
 
+/** Uma fala longa pode não caber acima do teclado: o quadro rola até a palavra atual. */
+export function mostrarCursor(fala) {
+  const quadro = fala.parentElement;
+  const cursor = fala.querySelector(".cursor, .cursor-depois");
+  if (!cursor || quadro.scrollHeight <= quadro.clientHeight) return;
+  const dele = cursor.getBoundingClientRect();
+  const vista = quadro.getBoundingClientRect();
+  if (dele.bottom > vista.bottom - 6) quadro.scrollTop += dele.bottom - vista.bottom + 12;
+  else if (dele.top < vista.top + 6) quadro.scrollTop -= vista.top - dele.top + 12;
+}
+
 export const DIAGNOSTICOS = {
   digitacao: "digitação",
   escuta: "escuta",
