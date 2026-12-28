@@ -22,6 +22,10 @@ const SEM_ROTA = new Set(["Not Found", "Method Not Allowed"]);
 export const DESATUALIZADO =
   "O typelead aberto é de antes desta função. Feche a janela preta do typelead e abra o programa de novo.";
 
+// No celular, quem atende primeiro é o Tailscale. Com o typelead fechado, ele responde
+// um destes, sem explicação; as recusas do typelead com os mesmos códigos trazem o motivo.
+const SEM_PROGRAMA = new Set([502, 503, 504]);
+
 /** Avisa "caiu" e "voltou". */
 export const conexao = new EventTarget();
 
@@ -64,6 +68,10 @@ export async function pedir(caminho, opcoes = {}) {
   const dados = await resposta.json().catch(() => null);
   if (resposta.ok) return dados;
   const detalhe = typeof dados?.detail === "string" ? dados.detail : null;
+  if (!detalhe && SEM_PROGRAMA.has(resposta.status)) {
+    ateVoltar();
+    throw new SemServidor();
+  }
   if (SEM_ROTA.has(detalhe)) throw new ErroDaApi(DESATUALIZADO, resposta.status);
   throw new ErroDaApi(detalhe ?? `O typelead recusou o pedido (código ${resposta.status}).`, resposta.status);
 }

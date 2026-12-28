@@ -5,14 +5,23 @@ import { criar } from "./desenho.js";
 
 const aviso = criar("div", "", { className: "aviso erro fechado", hidden: true });
 aviso.setAttribute("role", "alert");
+// No celular, não há o que abrir aqui: o programa está no computador.
+const noComputador = location.hostname === "localhost";
 const explicacao = criar("p");
-explicacao.append(
-  criar("b", "O typelead está fechado."),
-  " Abra-o de novo no PowerShell e deixe a janela aberta. Esta página se reconecta sozinha.",
-);
+if (noComputador) {
+  explicacao.append(
+    criar("b", "O typelead está fechado."),
+    " Abra-o de novo no PowerShell e deixe a janela aberta. Esta página se reconecta sozinha.",
+  );
+} else {
+  explicacao.append(
+    criar("b", "Sem contato com o seu computador."),
+    " Ele precisa estar ligado, com o typelead aberto, e o Tailscale, ligado neste celular. Deixe esta página aberta: ela se reconecta sozinha.",
+  );
+}
 const comando = criar("code", "typelead");
 const copiar = criar("button", "Copiar", { type: "button" });
-const linha = criar("p", "", { className: "comando" });
+const linha = criar("p", "", { className: "comando", hidden: !noComputador });
 linha.append(comando, copiar);
 aviso.append(explicacao, linha);
 document.querySelector("main").prepend(aviso);

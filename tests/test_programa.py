@@ -84,6 +84,36 @@ def test_sem_navegador(abertas, monkeypatch, porta):
     assert abertas == []
 
 
+def test_o_nome_do_celular_fica_salvo_ate_ser_desligado(abertas, monkeypatch, porta, capsys):
+    recebidos = []
+    original = servidor.criar_app
+
+    def criar(*argumentos, nome_no_celular=None, **outros):
+        recebidos.append(nome_no_celular)
+        return original(*argumentos, nome_no_celular=nome_no_celular, **outros)
+
+    monkeypatch.setattr(servidor, "criar_app", criar)
+    monkeypatch.setattr(uvicorn.Server, "run", lambda self, sockets: None)
+    base = ("--porta", porta, "--sem-navegador")
+    assert rodar(monkeypatch, *base) == 0
+    assert rodar(monkeypatch, *base, "--celular", "https://Computador.tail1234.ts.net/") == 0
+    assert "No celular: https://computador.tail1234.ts.net" in capsys.readouterr().out
+    assert rodar(monkeypatch, *base) == 0
+    assert rodar(monkeypatch, *base, "--sem-celular") == 0
+    assert recebidos == [None, "computador.tail1234.ts.net", "computador.tail1234.ts.net", None]
+
+
+def test_nome_que_nao_e_do_tailscale_e_recusado_e_nao_fica_salvo(abertas, monkeypatch, porta, capsys, tmp_path):
+    assert rodar(monkeypatch, "--porta", porta, "--celular", "meusite.com") == 1
+    assert "tailscale serve status" in capsys.readouterr().err
+    assert not list(tmp_path.rglob("celular.txt"))
+
+
+def test_mudar_o_celular_com_o_programa_aberto_pede_para_reabrir(aberto, abertas, monkeypatch, porta, capsys):
+    assert rodar(monkeypatch, "--porta", porta, "--celular", "computador.tail1234.ts.net") == 0
+    assert "abra de novo" in capsys.readouterr().out
+
+
 def test_ctrl_c_encerra_sem_erro_e_devolve_a_porta(abertas, monkeypatch, porta):
     def run(self, sockets):
         raise KeyboardInterrupt

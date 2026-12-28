@@ -1,4 +1,4 @@
-"""Servidor local: entrega a interface e a API ao navegador, só neste computador."""
+"""Servidor local: entrega a interface e a API ao navegador deste computador e, se a pessoa quiser, ao celular dela."""
 
 import argparse
 import http.client
@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import youtube
+from . import celular, youtube
 from .anki import exportar
 from .banco import Banco, FalhaNoBanco, Item, Tentativa, caminho_padrao
 from .diagnostico import Desistencia
@@ -42,6 +42,8 @@ PORTA_PADRAO = 8765
 NOME = "localhost"
 NOME_DO_PROGRAMA = "typelead"
 NOMES_ACEITOS = {ENDERECO, NOME}
+# O Tailscale marca assim o que vem do Funnel, que abre o computador à internet.
+DA_INTERNET = "tailscale-funnel-request"
 
 # O YouTube recusa o pedido feito pelo programa, mas o player pode tocar o vídeo
 # assim mesmo: a pessoa ainda consegue transcrever.
@@ -177,8 +179,12 @@ def criar_app(
     buscar: Callable = youtube.buscar,
     banco: Banco | None = None,
     tradutor: Tradutor | None = None,
+    nome_no_celular: str | None = None,
 ) -> FastAPI:
-    """Os parâmetros existem para os testes usarem dublês. Sem banco, nada vai para o disco."""
+    """Os parâmetros existem para os testes usarem dublês. Sem banco, nada vai para o disco.
+
+    `nome_no_celular`: o nome deste computador no Tailscale, o único aceito além do local.
+    """
     transcricoes = transcricoes or Transcricoes()
     banco = banco or Banco()
     tradutor = tradutor or Tradutor()
@@ -190,7 +196,12 @@ def criar_app(
         # Um site malicioso pode apontar o próprio domínio para 127.0.0.1 e
         # tentar ler esta página (DNS rebinding). O nome pedido o denuncia.
         # Ele também pode mandar um pedido direto para cá; a origem o denuncia.
-        if not _nome_aceito(request.headers.get("host", "")) or not _origem_aceita(request):
+        # Sem login, quem chega pela internet também não entra.
+        if (
+            DA_INTERNET in request.headers
+            or not _nome_aceito(request.headers.get("host", ""), nome_no_celular)
+            or not _origem_aceita(request, nome_no_celular)
+        ):
             return JSONResponse({"detail": "Pedido recusado."}, status_code=403)
         resposta = _para_o_nome(request) or await seguir(request)
         # Sem o Referer, o player do YouTube responde com o erro 153.
@@ -433,8 +444,9 @@ def _para_a_tela(falas: list[Fala] | tuple[Fala, ...]) -> list[dict]:
     return [asdict(fala) for fala in dividir(list(falas))]
 
 
-def _nome_aceito(host: str) -> bool:
-    return host.rsplit(":", 1)[0] in NOMES_ACEITOS
+def _nome_aceito(host: str, nome_no_celular: str | None) -> bool:
+    # O do celular vale só por inteiro: a porta do HTTPS não aparece no nome.
+    return host.rsplit(":", 1)[0] in NOMES_ACEITOS or (nome_no_celular is not None and host == nome_no_celular)
 
 
 def _para_o_nome(request: Request) -> RedirectResponse | None:
@@ -447,7 +459,7 @@ def _para_o_nome(request: Request) -> RedirectResponse | None:
     return RedirectResponse(str(request.url.replace(scheme="http", netloc=f"{NOME}:{porta}")), status_code=307)
 
 
-def _origem_aceita(request: Request) -> bool:
+def _origem_aceita(request: Request, nome_no_celular: str | None) -> bool:
     """Só a própria página muda alguma coisa aqui; ler também, por garantia."""
     origem = request.headers.get("origin")
     if origem is None:
@@ -457,8 +469,12 @@ def _origem_aceita(request: Request) -> bool:
             None,
             "same-origin",
         }
+    host = request.headers.get("host")
+    if nome_no_celular is not None and host == nome_no_celular:
+        # O Tailscale desfaz o HTTPS antes de chegar aqui; a página do celular o usa.
+        return origem == f"https://{nome_no_celular}"
     partes = urlsplit(origem)
-    return partes.scheme == "http" and partes.netloc == request.headers.get("host")
+    return partes.scheme == "http" and partes.netloc == host
 
 
 def ja_esta_aberto(porta: int) -> bool:
@@ -477,9 +493,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="typelead", description="Abre o typelead.")
     parser.add_argument("--porta", type=int, default=PORTA_PADRAO)
     parser.add_argument("--sem-navegador", action="store_true", help="não abre a página ao iniciar")
+    do_celular = parser.add_mutually_exclusive_group()
+    do_celular.add_argument(
+        "--celular", metavar="NOME", help="atende também o celular, pelo nome deste computador no Tailscale; fica salvo"
+    )
+    do_celular.add_argument("--sem-celular", action="store_true", help="volta a atender só este computador")
     argumentos = parser.parse_args()
     porta, abrir_pagina = argumentos.porta, not argumentos.sem_navegador
     endereco = f"http://{NOME}:{porta}"
+    pasta = caminho_padrao().parent
+    try:
+        if argumentos.celular is not None:
+            celular.guardar(pasta, celular.reconhecer(argumentos.celular))
+        elif argumentos.sem_celular:
+            celular.esquecer(pasta)
+    except (celular.NomeInvalido, OSError) as erro:
+        print(erro, file=sys.stderr)
+        return 1
+    nome_no_celular = celular.guardado(pasta)
 
     # A porta é ocupada antes de tudo: quem chega segundo não mexe no banco, e a
     # página aberta abaixo já encontra quem a atenda.
@@ -494,6 +525,8 @@ def main() -> int:
         tomada.close()
         if ja_esta_aberto(porta):
             print(f"O typelead já está aberto em {endereco}", flush=True)
+            if argumentos.celular is not None or argumentos.sem_celular:
+                print("A mudança do celular foi salva. Feche o typelead e abra de novo para valer.", flush=True)
             if abrir_pagina:
                 webbrowser.open(endereco)
             return 0
@@ -514,9 +547,12 @@ def main() -> int:
         return 1
     transcricoes = Transcricoes()
     print(f"typelead em {endereco}. Deixe esta janela aberta; Ctrl+C encerra.", flush=True)
+    if nome_no_celular:
+        print(f"No celular: https://{nome_no_celular}", flush=True)
     if abrir_pagina:
         webbrowser.open(endereco)
-    servidor = uvicorn.Server(uvicorn.Config(criar_app(transcricoes, banco=banco), log_level="warning"))
+    app = criar_app(transcricoes, banco=banco, nome_no_celular=nome_no_celular)
+    servidor = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
     try:
         servidor.run(sockets=[tomada])
     except KeyboardInterrupt:

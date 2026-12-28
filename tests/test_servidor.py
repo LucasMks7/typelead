@@ -95,6 +95,62 @@ def test_recusa_formulario_de_outro_site_mesmo_sem_origem(cliente):
     assert resposta.status_code == 403
 
 
+# O celular, pelo Tailscale
+
+NO_CELULAR = "computador.tail1234.ts.net"
+
+
+@pytest.fixture
+def pelo_celular(pasta):
+    app = criar_app(Transcricoes(pasta=pasta), nome_no_celular=NO_CELULAR)
+    return TestClient(app, base_url=BASE, headers={"host": NO_CELULAR})
+
+
+def test_o_celular_abre_a_pagina_e_salva(pelo_celular):
+    assert pelo_celular.get("/", follow_redirects=False).status_code == 200
+    resposta = pelo_celular.put(
+        "/api/palavras", json={"forma": "kettle", "sabida": True}, headers={"origin": f"https://{NO_CELULAR}"}
+    )
+    assert resposta.status_code == 204
+
+
+def test_com_o_celular_ligado_o_computador_continua_entrando(pelo_celular):
+    cabecalhos = {"host": "localhost:8765", "origin": BASE}
+    assert pelo_celular.get("/api/resumo", headers=cabecalhos).status_code == 200
+
+
+def test_sem_o_nome_configurado_o_celular_nao_entra(cliente):
+    assert cliente.get("/", headers={"host": NO_CELULAR}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "host", ["outro.tail1234.ts.net", f"{NO_CELULAR}.exemplo.com", f"x.{NO_CELULAR}", f"{NO_CELULAR}:9999"]
+)
+def test_so_o_nome_configurado_entra(pelo_celular, host):
+    assert pelo_celular.get("/", headers={"host": host}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "origem", [f"http://{NO_CELULAR}", "https://exemplo.com", BASE, f"https://{NO_CELULAR}.exemplo.com", "null"]
+)
+def test_outro_site_aberto_no_celular_nao_mexe_aqui(pelo_celular, origem):
+    resposta = pelo_celular.put(
+        "/api/palavras", json={"forma": "kettle", "sabida": True}, headers={"origin": origem}
+    )
+    assert resposta.status_code == 403
+
+
+def test_a_origem_do_celular_nao_vale_no_nome_do_computador(pelo_celular):
+    cabecalhos = {"host": "localhost:8765", "origin": f"https://{NO_CELULAR}"}
+    assert pelo_celular.get("/api/resumo", headers=cabecalhos).status_code == 403
+
+
+@pytest.mark.parametrize("host", [NO_CELULAR, "localhost:8765"])
+def test_recusa_o_que_vem_da_internet_pelo_funnel(pelo_celular, host):
+    cabecalhos = {"host": host, "Tailscale-Funnel-Request": "?1"}
+    assert pelo_celular.get("/", headers=cabecalhos).status_code == 403
+
+
 @pytest.mark.parametrize("caminho", ["/js/", "/nao-existe", "/%2e%2e/servidor.py", "/docs", "/openapi.json"])
 def test_nao_lista_pastas_nem_sai_da_pasta_web(cliente, caminho):
     assert cliente.get(caminho).status_code == 404

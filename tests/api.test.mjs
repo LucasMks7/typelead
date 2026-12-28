@@ -65,6 +65,27 @@ test("insistir espera o programa voltar e repete o pedido", async () => {
   assert.equal(servidor.pedidos.filter((caminho) => caminho === "/salvar").length, 2);
 });
 
+test("no celular, o 502 do Tailscale é o programa fechado, e o pedido espera", async () => {
+  const servidor = { aberto: false, salvos: 0 };
+  globalThis.fetch = async (caminho) => {
+    if (!servidor.aberto) return new Response("", { status: 502 });
+    if (caminho === "/salvar") servidor.salvos += 1;
+    return json({ caminho });
+  };
+  const espera = ateVoltar(5);
+  const pedido = insistir(() => pedir("/salvar"));
+  setTimeout(() => (servidor.aberto = true), 30);
+  assert.deepEqual(await pedido, { caminho: "/salvar" });
+  await espera;
+  assert.equal(servidor.salvos, 1);
+});
+
+test("o 502 do próprio typelead traz o motivo e não é repetido", async () => {
+  const servidor = simular(() => json({ detail: "O YouTube recusou o pedido." }, 502));
+  await assert.rejects(insistir(() => pedir("/api/videos")), (erro) => !(erro instanceof SemServidor) && erro.codigo === 502);
+  assert.equal(servidor.pedidos.length, 1);
+});
+
 test("insistir não repete o que o programa recusou", async () => {
   const servidor = simular(() => json({ detail: "Não." }, 422));
   await assert.rejects(insistir(() => pedir("/salvar")), /Não\./);

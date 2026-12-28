@@ -119,7 +119,8 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 
 | Problema | Correção |
 | --- | --- |
-| O servidor recusa qualquer nome que não seja `localhost`, e qualquer origem HTTPS | Aceitar um nome a mais, dito na configuração; o endereço real fica fora do repositório |
+| O servidor recusava qualquer nome que não fosse `localhost`, e qualquer origem HTTPS | Feito: `typelead --celular NOME` aceita um nome a mais, só do Tailscale; o endereço real fica fora do repositório |
+| Com o programa fechado, o Tailscale responde 502, e a página dava a tentativa como recusada | Feito: a página espera e salva quando o programa volta |
 | O teclado do Android compõe a palavra, e as letras só aparecem nas lacunas depois do espaço | Desenhar durante a composição |
 | Não há botão para corrigir, só o Enter | Botão Conferir, como na Revisão |
 | Tocar em Ouvir abre o teclado, que cobre os controles e o placar | Não mudar o foco no toque; vídeo menor e controles acima do teclado |

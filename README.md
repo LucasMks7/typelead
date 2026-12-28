@@ -20,7 +20,7 @@ typelead
 
 A primeira transcrição baixa o modelo: 1,5 GB com placa da NVIDIA ou 500 MB sem. A primeira tradução baixa outro, de 236 MB.
 
-O programa abre a página no navegador: http://localhost:8765. Deixe a janela do terminal aberta enquanto pratica. Se ela for fechada, a página avisa e espera; quando o programa volta, ela se reconecta e salva o que faltou, desde que a aba continue aberta. O servidor só atende este computador. Para usar outra porta, `typelead --porta 9000`; para não abrir o navegador, `--sem-navegador`.
+O programa abre a página no navegador: http://localhost:8765. Deixe a janela do terminal aberta enquanto pratica. Se ela for fechada, a página avisa e espera; quando o programa volta, ela se reconecta e salva o que faltou, desde que a aba continue aberta. O servidor só atende este computador e, se você quiser, o seu celular. Para usar outra porta, `typelead --porta 9000`; para não abrir o navegador, `--sem-navegador`.
 
 ## Como usar
 
@@ -64,6 +64,18 @@ Alguns donos proíbem que o vídeo toque fora do site do YouTube. Para esses, h�
 2. Com o typelead aberto, abra o vídeo no YouTube e clique no ícone do typelead (no quebra-cabeça da barra).
 
 O painel acompanha o vídeo da aba. Se o YouTube tocar uma dublagem automática, a extensão troca para o áudio original antes de cada fala. Anúncios tocam primeiro, e a fala espera. Pelo painel ainda não dá para transcrever pelo som: para vídeos sem legenda, use um arquivo de legenda. As medidas estão em [docs/extensao.md](docs/extensao.md).
+
+### No celular
+
+O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede privada do [Tailscale](https://tailscale.com/) (grátis para uso pessoal). O computador precisa estar ligado, com o typelead aberto. A tela ainda não foi adaptada ao celular.
+
+1. Instale o Tailscale no computador e no celular e entre com a mesma conta nos dois.
+2. Na página **DNS** do painel do Tailscale, ligue o **MagicDNS** e o **HTTPS Certificates**. O nome do computador entra em uma lista pública de certificados: se ele tiver o seu nome, troque antes. A lista não dá acesso a nada.
+3. No computador, rode `tailscale serve --bg 8765`. Ele mostra um endereço parecido com `https://computador.tail1234.ts.net` e continua valendo depois de reiniciar.
+4. Feche o typelead e abra com esse endereço, uma vez só: `typelead --celular https://computador.tail1234.ts.net`. Fica salvo; `typelead --sem-celular` desliga.
+5. Abra o endereço no Chrome do celular, com o Tailscale ligado.
+
+O typelead não tem login: quem entra é quem está na sua rede do Tailscale. Por isso ele só aceita esse nome e recusa o que vem do Funnel, o recurso que abriria o computador à internet. Se o contato cair no meio da prática, a página avisa, espera e salva o que faltou, desde que continue aberta.
 
 ### Para manter o ritmo
 
@@ -149,7 +161,8 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 
 | Parte | O que faz |
 | --- | --- |
-| `src/typelead/servidor.py` | Servidor local: a interface e a API, só para este computador |
+| `src/typelead/servidor.py` | Servidor local: a interface e a API, e quem pode entrar |
+| `src/typelead/celular.py` | O nome deste computador no Tailscale, por onde o celular entra |
 | `src/typelead/banco.py` | Guarda vídeos, falas e tentativas no SQLite |
 | `src/typelead/diagnostico.py` | Por que cada palavra foi errada |
 | `src/typelead/palavras.py` | Como vai cada palavra e a chance de ela ser escondida |
