@@ -150,6 +150,14 @@ MIGRACOES = (
     -- com o texto errado e deixa de contar para o banco de palavras.
     ALTER TABLE falas ADD COLUMN corrigida_em TEXT;
     """,
+    """
+    -- O identificador que a página dá a cada pedido. Sem ouvir a resposta, ela pede de
+    -- novo, e a repetição não pode valer por dois. O que é de antes fica sem ele.
+    ALTER TABLE tentativas ADD COLUMN pedido TEXT;
+    ALTER TABLE revisoes ADD COLUMN pedido TEXT;
+    CREATE UNIQUE INDEX tentativas_do_pedido ON tentativas (pedido);
+    CREATE UNIQUE INDEX revisoes_do_pedido ON revisoes (pedido);
+    """,
 )
 
 # A tentativa (ou revisão) é de antes de a pessoa corrigir o texto da fala: comparou
@@ -467,7 +475,9 @@ class Banco:
                 conexao.execute("DELETE FROM anuladas WHERE fala_id = ? AND posicao = ?", (numero, posicao))
         return True
 
-    def corrigir_texto(self, numero: int, texto: str, anuladas: Iterable[tuple[int, str]] = ()) -> bool:
+    def corrigir_texto(
+        self, numero: int, texto: str, anuladas: Iterable[tuple[int, str]] = (), quando: datetime | None = None
+    ) -> bool:
         """Troca o texto da fala pelo que a pessoa corrigiu. Devolve se a fala existe.
 
         A fala volta para a conta, a tradução guardada (do texto errado) é apagada, e
@@ -476,7 +486,7 @@ class Banco:
         with self._usar() as conexao:
             mudou = conexao.execute(
                 "UPDATE falas SET texto = ?, traducao = NULL, legenda_errada = 0, corrigida_em = ? WHERE id = ?",
-                (texto, _agora(), numero),
+                (texto, _hora(quando), numero),
             ).rowcount
             if not mudou:
                 return False
@@ -507,16 +517,26 @@ class Banco:
 
     # Tentativas
 
-    def salvar_tentativa(self, tentativa: Tentativa) -> int | None:
-        """Devolve o número da tentativa, ou None se a fala não existe."""
+    def salvar_tentativa(
+        self, tentativa: Tentativa, pedido: str | None = None, quando: datetime | None = None
+    ) -> int | None:
+        """Devolve o número da tentativa, ou None se a fala não existe.
+
+        `pedido`: o que já foi salvo com ele não é salvo de novo. `quando`: a hora em
+        que a pessoa respondeu, se o pedido demorou a chegar.
+        """
         with self._usar() as conexao:
+            if pedido and (
+                salva := conexao.execute("SELECT id FROM tentativas WHERE pedido = ?", (pedido,)).fetchone()
+            ):
+                return salva["id"]
             if conexao.execute("SELECT 1 FROM falas WHERE id = ?", (tentativa.fala_id,)).fetchone() is None:
                 return None
             numero = conexao.execute(
                 """
                 INSERT INTO tentativas (fala_id, rodada, modo, corrigir, texto, acertou, com_ajuda,
-                                        repeticoes, velocidade, duracao, traduziu, criada_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        repeticoes, velocidade, duracao, traduziu, criada_em, pedido)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tentativa.fala_id,
@@ -530,7 +550,8 @@ class Banco:
                     tentativa.velocidade,
                     tentativa.duracao,
                     tentativa.traduziu,
-                    _agora(),
+                    _hora(quando),
+                    pedido,
                 ),
             ).lastrowid
             conexao.executemany(
@@ -663,12 +684,27 @@ class Banco:
         return {"trechos": escolhidos, "total": len(linhas)}
 
     def salvar_revisao(
-        self, forma: str, fala_id: int, acertou: bool, quase: bool, digitada: str, repeticoes: int, velocidade: float
+        self,
+        forma: str,
+        fala_id: int,
+        acertou: bool,
+        quase: bool,
+        digitada: str,
+        repeticoes: int,
+        velocidade: float,
+        pedido: str | None = None,
+        quando: datetime | None = None,
     ) -> str | None:
-        """Agenda a próxima vez e devolve quando é, ou None se a fala não existe."""
-        agora = _agora()
+        """Agenda a próxima vez e devolve quando é, ou None se a fala não existe.
+
+        `pedido` e `quando`: como em `salvar_tentativa`. Contar duas vezes o mesmo
+        acerto jogaria a palavra para longe demais.
+        """
+        agora = _hora(quando)
         nota = revisao.dar_nota(acertou, quase, repeticoes, velocidade)
         with self._usar() as conexao:
+            if pedido and conexao.execute("SELECT 1 FROM revisoes WHERE pedido = ?", (pedido,)).fetchone():
+                return conexao.execute("SELECT vence_em FROM cartoes WHERE forma = ?", (forma,)).fetchone()["vence_em"]
             if conexao.execute("SELECT 1 FROM falas WHERE id = ?", (fala_id,)).fetchone() is None:
                 return None
             cartao = conexao.execute("SELECT estado FROM cartoes WHERE forma = ?", (forma,)).fetchone()
@@ -676,16 +712,18 @@ class Banco:
             vence_em = vence.astimezone(timezone.utc).isoformat(timespec="microseconds")
             conexao.execute(
                 """
-                INSERT INTO revisoes (forma, fala_id, nota, digitada, quase, repeticoes, velocidade, criada_em)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO revisoes (forma, fala_id, nota, digitada, quase, repeticoes, velocidade, criada_em, pedido)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (forma, fala_id, nota, digitada, quase, repeticoes, velocidade, agora),
+                (forma, fala_id, nota, digitada, quase, repeticoes, velocidade, agora, pedido),
             )
             conexao.execute(
                 """
                 INSERT INTO cartoes (forma, estado, vence_em, revisto_em) VALUES (?, ?, ?, ?)
                 ON CONFLICT (forma) DO UPDATE SET
-                    estado = excluded.estado, vence_em = excluded.vence_em, revisto_em = excluded.revisto_em
+                    estado = excluded.estado, vence_em = excluded.vence_em,
+                    -- A que chegou atrasada pode ser de antes da última.
+                    revisto_em = MAX(revisto_em, excluded.revisto_em)
                 """,
                 (forma, estado, vence_em, agora),
             )
@@ -813,6 +851,11 @@ def dias_seguidos(dias: Collection[date], hoje: date) -> int:
 
 def _agora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _hora(quando: datetime | None) -> str:
+    """`quando`, ou agora, como o banco guarda: em UTC e com o mesmo tamanho, para comparar como texto."""
+    return quando.astimezone(timezone.utc).isoformat(timespec="microseconds") if quando else _agora()
 
 
 def _para_json(palavras: Iterable[Palavra]) -> str:

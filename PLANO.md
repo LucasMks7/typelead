@@ -125,8 +125,9 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 | Não havia botão para corrigir, só o Enter | Feito: botão Conferir, que muda para Ver resposta e Próxima |
 | Tocar em Ouvir abria o teclado | Feito: com o dedo, os botões não mudam o foco |
 | O teclado aberto cobria os controles e o placar | Feito: o teclado encolhe a página, e ela mostra só o vídeo, a fala e os botões do momento; o resto fica em Opções |
-| Um pedido repetido por falha da rede é salvo duas vezes, e um acerto passa a valer por dois | Um identificador por pedido, que o servidor reconhece |
-| A fila do que falta salvar vive na memória da aba, que o celular fecha quando quer | Guardar a fila no aparelho |
+| Um pedido repetido por falha da rede era salvo duas vezes, e um acerto passava a valer por dois | Feito: um identificador por pedido (`Idempotency-Key`), com índice único no banco |
+| A fila do que falta salvar vivia na memória da aba, que o celular fecha quando quer | Feito: o pedido é escrito no aparelho antes de sair, com a hora da resposta, e só é apagado quando o servidor confirma |
+| Com o PC desligado, o pedido ficava pendurado, sem aviso | Feito: limite de espera; o pedido demorado só é abandonado se o programa parar de dar sinal |
 
 **Ainda não verificado:** se o player do YouTube toca a fala com um toque em um celular de verdade. É a primeira coisa a testar, porque o resto depende disso.
 

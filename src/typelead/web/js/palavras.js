@@ -1,9 +1,10 @@
 // A página das palavras já erradas.
 
-import { enviarJson, insistir, pedir } from "./api.js";
+import { insistir, pedir } from "./api.js";
 import { DIAGNOSTICOS, criar, destacar } from "./desenho.js";
 import "./fechado.js";
 import { relogio } from "./pratica.js";
+import { fila, recuperada } from "./salvar.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -59,7 +60,7 @@ function desenhar(palavra) {
 
 async function marcar({ forma }, sabida) {
   try {
-    await insistir(() => enviarJson("/api/palavras", { forma, sabida }, "PUT"));
+    await fila.enviar("/api/palavras", { forma, sabida }, "PUT");
     await carregar();
   } catch (erro) {
     falhou(erro);
@@ -74,6 +75,7 @@ function mostrar() {
 }
 
 async function carregar() {
+  await recuperada;
   palavras = await insistir(() => pedir("/api/palavras"));
   const estudar = palavras.filter(FILTROS.estudar).length;
   $("com-palavras").hidden = palavras.length === 0;

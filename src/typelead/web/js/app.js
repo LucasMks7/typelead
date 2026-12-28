@@ -26,6 +26,7 @@ import {
   relogio,
   trechoParaOuvir,
 } from "./pratica.js";
+import { fila, recuperada } from "./salvar.js";
 import { tocar } from "./sons.js";
 import { comDedo, manterTeclado, voltarAoDitado } from "./toque.js";
 
@@ -87,14 +88,9 @@ const focarDitado = () => voltarAoDitado($("digitado"));
 
 // Salvar
 
-// Um pedido por vez, na ordem em que aconteceram.
-let salvando = Promise.resolve();
-
-function salvar(pedido) {
-  // Com o programa fechado, a fila espera: nada do que foi praticado se perde.
-  salvando = salvando.then(() => insistir(pedido)).catch((erro) => avisar(`Isto não foi salvo. ${erro.message}`, true));
-  return salvando;
-}
+/** Na ordem em que aconteceram; sem contato, espera guardado no aparelho (js/fila.js). */
+const salvar = (...pedido) =>
+  fila.enviar(...pedido).catch((erro) => avisar(`Isto não foi salvo. ${erro.message}`, true));
 
 // Abrir um vídeo
 
@@ -677,7 +673,7 @@ function salvarTentativa(resposta) {
       .filter(({ tipo }) => tipo !== "anulada")
       .map(({ tipo, posicao, esperada, digitada }) => ({ tipo, posicao, esperada, digitada })),
   };
-  receberErros(resposta, () => enviarJson("/api/tentativas", tentativa));
+  receberErros(resposta, "/api/tentativas", tentativa);
 }
 
 function salvarDesistencia(resposta) {
@@ -685,13 +681,11 @@ function salvarDesistencia(resposta) {
   // Tentou e viu a resposta: a fala conta como feita, não como certa.
   pratica.fala.feita = true;
   const { repeticoes, velocidade, traduziu } = resposta.medidas(performance.now());
-  receberErros(resposta, () =>
-    enviarJson(`/api/rodadas/${resposta.rodada}/desistencia`, { repeticoes, velocidade, traduziu }, "PUT"),
-  );
+  receberErros(resposta, `/api/rodadas/${resposta.rodada}/desistencia`, { repeticoes, velocidade, traduziu }, "PUT");
 }
 
-async function receberErros(resposta, pedido) {
-  const salvo = await salvar(pedido);
+async function receberErros(resposta, ...pedido) {
+  const salvo = await salvar(...pedido);
   if (!salvo) return;
   resposta.erros = salvo.erros;
   if (salvo.resumo) mostrarResumo(salvo.resumo);
@@ -710,7 +704,7 @@ function mostrarErros(resposta) {
 
 function trocarDiagnostico(erro, tipo) {
   erro.corrigido = tipo;
-  salvar(() => enviarJson(`/api/erros/${erro.id}/diagnostico`, { tipo }, "PUT"));
+  salvar(`/api/erros/${erro.id}/diagnostico`, { tipo }, "PUT");
   if (comMouse) focarDitado();
 }
 
@@ -745,7 +739,7 @@ function mudar(movimento) {
   if (!movimento()) return;
   const { id } = video;
   const posicao = pratica.indice;
-  if (pratica.fala.id !== undefined) salvar(() => enviarJson(`/api/videos/${id}/posicao`, { posicao }, "PUT"));
+  if (pratica.fala.id !== undefined) salvar(`/api/videos/${id}/posicao`, { posicao }, "PUT");
   traducaoAberta = false;
   mostrarTraducao();
   atualizar();
@@ -806,7 +800,7 @@ function salvarTexto() {
   $("correcao-legenda").hidePopover();
   if (texto === fala.texto) return;
   const anuladas = levarAnuladas(fala.texto, texto, anuladasDe(fala));
-  salvar(() => enviarJson(`/api/falas/${fala.id}/texto`, { texto, anuladas }, "PUT"));
+  salvar(`/api/falas/${fala.id}/texto`, { texto, anuladas }, "PUT");
   Object.assign(fala, {
     texto,
     anuladas: anuladas.map(({ posicao }) => posicao),
@@ -832,7 +826,7 @@ $("fora-da-conta").addEventListener("click", () => {
   if (fala.id === undefined) return;
   $("correcao-legenda").hidePopover();
   fala.legenda_errada = !fala.legenda_errada;
-  salvar(() => enviarJson(`/api/falas/${fala.id}/legenda-errada`, { errada: fala.legenda_errada }, "PUT"));
+  salvar(`/api/falas/${fala.id}/legenda-errada`, { errada: fala.legenda_errada }, "PUT");
   avisar(fala.legenda_errada ? "Fala fora da conta e do banco de palavras. Avançar passa por cima dela." : "");
   atualizar();
 });
@@ -886,7 +880,7 @@ function anularPalavra(sim) {
   else anuladas.delete(posicao);
   fala.anuladas = [...anuladas].sort((a, b) => a - b);
   const palavra = separar(fala.texto)[posicao].texto;
-  salvar(() => enviarJson(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada: sim, palavra }, "PUT"));
+  salvar(`/api/falas/${fala.id}/anuladas/${posicao}`, { anulada: sim, palavra }, "PUT");
   // Anular a palavra substitui marcar a fala inteira como errada (o servidor faz o mesmo).
   if (sim && fala.legenda_errada) {
     fala.legenda_errada = false;
@@ -1067,9 +1061,11 @@ async function comecar() {
   } else if (pedido) {
     const link = `https://www.youtube.com/watch?v=${pedido}${endereco.has("t") ? `&t=${endereco.get("t")}` : ""}`;
     $("link").value = link;
-    abrir(link);
+    // A posição e as falas feitas dependem do que ainda não tinha sido salvo.
+    recuperada.then(() => abertura === 0 && abrir(link));
   } else escreverLetreiro();
   try {
+    await recuperada;
     const [resumo, videos] = await insistir(() => Promise.all([pedir("/api/resumo"), pedir("/api/videos")]));
     mostrarResumo(resumo);
     mostrarSemana(resumo);

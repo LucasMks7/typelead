@@ -1322,7 +1322,12 @@ kbd {
     }
 
     .aviso {
+      flex: none;
       margin: 0 0.75rem 0.5rem;
+    }
+
+    &:has(.fechado:not([hidden])) {
+      --reserva: 33rem;
     }
 
     .sala {
@@ -1489,8 +1494,21 @@ kbd {
 
     :is(.topo, .sob-o-video, .posicao, .fita, .quebra, .quebra ~ *),
     .ajustes,
-    #nao-sei ~ * {
+    #nao-sei ~ *,
+    .fechado span,
+    .comando {
       display: none;
+    }
+
+    .aviso {
+      margin: 0.3rem 0.75rem;
+      padding: 0.3rem 0.7rem;
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    &:has(.fechado:not([hidden])) {
+      --reserva: 15.6rem;
     }
 
     .sala {

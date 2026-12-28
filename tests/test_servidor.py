@@ -555,6 +555,48 @@ def test_lista_de_palavras_comeca_vazia(cliente):
     assert cliente.get("/palavras.html").status_code == 200
 
 
+# Pedidos repetidos e atrasados
+
+PEDIDO = "1" * 8 + "-1111-1111-1111-" + "1" * 12
+
+
+def test_o_pedido_repetido_recebe_a_mesma_resposta(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    dados = TENTATIVA | {"fala_id": fala["id"]}
+    primeira = cliente.post("/api/tentativas", json=dados, headers={"Idempotency-Key": PEDIDO})
+    segunda = cliente.post("/api/tentativas", json=dados, headers={"Idempotency-Key": PEDIDO})
+    assert (primeira.status_code, segunda.status_code) == (201, 201)
+    assert segunda.json() == primeira.json()
+    # Sem o identificador, como na página de antes, cada pedido é uma tentativa.
+    assert cliente.post("/api/tentativas", json=dados).json()["id"] == primeira.json()["id"] + 1
+
+
+def test_a_revisao_repetida_recebe_a_mesma_data(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    dados = {"forma": "kettle", "fala_id": fala["id"], "acertou": True, "quase": False, "digitada": "kettle"}
+    dados |= {"repeticoes": 1, "velocidade": 1}
+    datas = {
+        cliente.post("/api/revisao", json=dados, headers={"Idempotency-Key": PEDIDO}).json()["vence_em"] for _ in range(3)
+    }
+    assert len(datas) == 1
+
+
+def test_o_que_foi_respondido_ontem_nao_conta_para_hoje(pasta):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    resposta = cliente.post("/api/tentativas", json=TENTATIVA | {"fala_id": fala["id"]}, headers={"Atraso": "86400"})
+    assert resposta.json()["resumo"]["hoje"] == 0
+
+
+@pytest.mark.parametrize("cabecalho", [{"Idempotency-Key": "x"}, {"Atraso": "-1"}, {"Atraso": "nan"}, {"Atraso": "1e99"}])
+def test_identificador_ou_atraso_malformado(pasta, cabecalho):
+    cliente = com_busca(pasta, ACHADO)
+    fala = cliente.post("/api/videos", json=LINK).json()["falas"][0]
+    assert cliente.post("/api/tentativas", json=TENTATIVA | {"fala_id": fala["id"]}, headers=cabecalho).status_code == 422
+
+
 # Revisão
 
 

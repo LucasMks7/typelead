@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { DESATUALIZADO, ErroDaApi, SemServidor, ateVoltar, conexao, insistir, pedir } from "../src/typelead/web/js/api.js";
+import { DESATUALIZADO, ErroDaApi, SemServidor, ateVoltar, conexao, insistir, limites, pedir } from "../src/typelead/web/js/api.js";
 
 const original = globalThis.fetch;
 afterEach(() => (globalThis.fetch = original));
@@ -98,4 +98,57 @@ test("endereço que o programa aberto não conhece pede para reiniciá-lo", asyn
   await assert.rejects(pedir("/metodo"), (erro) => erro.message === DESATUALIZADO);
   simular(() => json({ detail: "Esta fala não está salva." }, 404));
   await assert.rejects(pedir("/fala"), (erro) => erro.message === "Esta fala não está salva.");
+});
+
+/** Com o computador desligado, a rede engole o pedido: só o corte dele encerra a espera. */
+const pendurar = (_, { signal }) =>
+  new Promise((_resolver, rejeitar) => signal.addEventListener("abort", () => rejeitar(signal.reason)));
+
+const DE_FABRICA = { ...limites };
+afterEach(() => Object.assign(limites, DE_FABRICA));
+
+test("salvar com o computador desligado é abandonado no limite", async () => {
+  Object.assign(limites, { sinal: 10 });
+  globalThis.fetch = pendurar;
+  const espera = ateVoltar(5);
+  await assert.rejects(pedir("/salvar", { limite: 20 }), SemServidor);
+  globalThis.fetch = async () => json({});
+  await espera;
+});
+
+test("um pedido demorado espera enquanto o programa responde", async () => {
+  Object.assign(limites, { vigiar: 5, sinal: 10 });
+  let perguntas = 0;
+  globalThis.fetch = async (caminho) => {
+    if (caminho === "/api/programa") return (perguntas += 1) && json({});
+    await new Promise((resolver) => setTimeout(resolver, 80));
+    return json({ pronto: true });
+  };
+  assert.deepEqual(await pedir("/demorado"), { pronto: true });
+  assert.ok(perguntas >= 2, `perguntou ${perguntas} vezes`);
+});
+
+test("um pedido demorado é abandonado quando o programa some", async () => {
+  Object.assign(limites, { vigiar: 5, sinal: 10 });
+  globalThis.fetch = pendurar;
+  const espera = ateVoltar(5);
+  await assert.rejects(pedir("/demorado"), SemServidor);
+  globalThis.fetch = async () => json({});
+  await espera;
+});
+
+test("a conexão que cai no meio da resposta não passa por sucesso", async () => {
+  globalThis.fetch = async (caminho) => {
+    if (caminho === "/api/programa") return json({});
+    return new Response(
+      new ReadableStream({
+        start(corpo) {
+          corpo.enqueue(new TextEncoder().encode('{"id":'));
+          corpo.error(new TypeError("network error"));
+        },
+      }),
+    );
+  };
+  await assert.rejects(pedir("/salvar"), SemServidor);
+  await ateVoltar(5);
 });

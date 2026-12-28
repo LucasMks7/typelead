@@ -26,6 +26,18 @@ export const DESATUALIZADO =
 // um destes, sem explicação; as recusas do typelead com os mesmos códigos trazem o motivo.
 const SEM_PROGRAMA = new Set([502, 503, 504]);
 
+// Com o computador desligado, a rede não recusa o pedido: ele fica sem resposta. Em
+// milissegundos.
+export const limites = {
+  // Um pedido que pode demorar (o YouTube, uma transcrição) só é abandonado se o
+  // programa também parar de responder. A primeira pergunta vem depois disto.
+  vigiar: 6000,
+  // "O programa está aí?" é respondido na hora.
+  sinal: 3000,
+  // Salvar é rápido, e repetir não faz mal.
+  salvar: 10_000,
+};
+
 /** Avisa "caiu" e "voltou". */
 export const conexao = new EventTarget();
 
@@ -33,7 +45,7 @@ const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
 async function responde() {
   try {
-    return (await fetch("/api/programa")).ok;
+    return (await fetch("/api/programa", { signal: AbortSignal.timeout(limites.sinal) })).ok;
   } catch {
     return false;
   }
@@ -47,8 +59,11 @@ export function ateVoltar(intervalo = 1500) {
     // Um pedido pode falhar com o programa aberto; só o segundo silêncio conta.
     if (!(await responde())) {
       conexao.dispatchEvent(new Event("caiu"));
-      do await esperar(intervalo);
-      while (!(await responde()));
+      do {
+        await esperar(intervalo);
+        // Aos poucos, mais devagar: pode levar horas, e o celular gasta bateria.
+        intervalo = Math.min(intervalo * 1.3, 5000);
+      } while (!(await responde()));
       conexao.dispatchEvent(new Event("voltou"));
     }
     volta = undefined;
@@ -56,16 +71,56 @@ export function ateVoltar(intervalo = 1500) {
   return volta;
 }
 
-/** Faz o pedido e devolve o JSON; transforma a recusa em uma mensagem clara. */
-export async function pedir(caminho, opcoes = {}) {
-  let resposta;
+/** Abandona o pedido quando o programa deixa de responder duas vezes seguidas. */
+function vigiar(corte) {
+  let silencios = 0;
+  let relogio = setTimeout(olhar, limites.vigiar);
+  let acabou = false;
+  async function olhar() {
+    silencios = (await responde()) ? 0 : silencios + 1;
+    if (acabou) return;
+    if (silencios === 2) corte.abort();
+    else relogio = setTimeout(olhar, silencios ? 0 : limites.vigiar);
+  }
+  return () => {
+    acabou = true;
+    clearTimeout(relogio);
+  };
+}
+
+function cortarEm(corte, limite) {
+  const relogio = setTimeout(() => corte.abort(), limite);
+  return () => clearTimeout(relogio);
+}
+
+function lerJson(texto) {
   try {
-    resposta = await fetch(caminho, opcoes);
+    return JSON.parse(texto);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Faz o pedido e devolve o JSON; transforma a recusa em uma mensagem clara. `limite`: até
+ * quando esperar, em milissegundos; sem ele, enquanto o programa der sinal de vida.
+ */
+export async function pedir(caminho, { limite, ...opcoes } = {}) {
+  const corte = new AbortController();
+  const parar = limite ? cortarEm(corte, limite) : vigiar(corte);
+  let resposta;
+  let texto;
+  try {
+    resposta = await fetch(caminho, { ...opcoes, signal: corte.signal });
+    // A conexão também pode cair no meio da resposta, e metade dela não vale.
+    texto = await resposta.text();
   } catch {
     ateVoltar();
     throw new SemServidor();
+  } finally {
+    parar();
   }
-  const dados = await resposta.json().catch(() => null);
+  const dados = lerJson(texto);
   if (resposta.ok) return dados;
   const detalhe = typeof dados?.detail === "string" ? dados.detail : null;
   if (!detalhe && SEM_PROGRAMA.has(resposta.status)) {

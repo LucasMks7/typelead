@@ -1,6 +1,6 @@
 import sqlite3
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -205,6 +205,98 @@ def test_varias_threads_ao_mesmo_tempo(banco):
     for thread in threads:
         thread.join()
     assert banco._conexao.execute("SELECT COUNT(*) FROM tentativas").fetchone()[0] == 20
+
+
+# Pedidos repetidos e atrasados
+
+
+def test_a_tentativa_repetida_e_salva_uma_vez_so(banco):
+    salvar(banco)
+    fala = ids(banco)[0]
+    numero = banco.salvar_tentativa(tentativa(fala, "certa", "trocada"), pedido="p1")
+    assert banco.salvar_tentativa(tentativa(fala, "certa", "trocada"), pedido="p1") == numero
+    assert banco.salvar_tentativa(tentativa(fala, "certa", "trocada"), pedido="p2") != numero
+    assert banco._conexao.execute("SELECT COUNT(*) FROM tentativas").fetchone()[0] == 2
+    assert banco._conexao.execute("SELECT COUNT(*) FROM itens").fetchone()[0] == 4
+
+
+def test_a_mesma_tentativa_chegando_ao_mesmo_tempo(banco):
+    salvar(banco)
+    fala = ids(banco)[0]
+    numeros = []
+    alvo = lambda: numeros.append(banco.salvar_tentativa(tentativa(fala, "certa"), pedido="p1"))  # noqa: E731
+    threads = [threading.Thread(target=alvo) for _ in range(20)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(numeros) == 20 and len(set(numeros)) == 1
+
+
+def revisar(banco, fala, **mudancas):
+    dados = {"acertou": True, "quase": False, "digitada": "kettle", "repeticoes": 1, "velocidade": 1.0}
+    return banco.salvar_revisao("kettle", fala, **(dados | mudancas))
+
+
+def test_a_revisao_repetida_nao_adia_a_palavra_de_novo(banco):
+    salvar(banco)
+    fala = ids(banco)[0]
+    vence = revisar(banco, fala, pedido="p1")
+    assert revisar(banco, fala, pedido="p1") == vence
+    assert banco._conexao.execute("SELECT COUNT(*) FROM revisoes").fetchone()[0] == 1
+    assert revisar(banco, fala, pedido="p2") > vence
+
+
+def test_a_resposta_atrasada_vale_no_dia_em_que_foi_dada(banco):
+    salvar(banco)
+    ontem = datetime.now(timezone.utc) - timedelta(days=1)
+    banco.salvar_tentativa(tentativa(ids(banco)[0], "certa", com_ajuda=False), quando=ontem)
+    resumo = banco.resumo()
+    assert (resumo["hoje"], resumo["semana"][-2]["certas"]) == (0, 1)
+
+
+def test_a_revisao_atrasada_nao_apaga_a_data_da_mais_nova(banco):
+    salvar(banco)
+    fala = ids(banco)[0]
+    revisar(banco, fala)
+    antes = banco._conexao.execute("SELECT revisto_em FROM cartoes").fetchone()[0]
+    revisar(banco, fala, quando=datetime.now(timezone.utc) - timedelta(days=2))
+    assert banco._conexao.execute("SELECT revisto_em FROM cartoes").fetchone()[0] == antes
+
+
+def test_corrigir_o_texto_e_responder_sem_rede_chegam_na_ordem_certa(banco):
+    """Os dois chegam juntos, muito depois. A resposta foi dada ao texto já corrigido e conta."""
+    salvar(banco)
+    fala = ids(banco)[0]
+    agora = datetime.now(timezone.utc)
+    banco.corrigir_texto(fala, "The kettles.", quando=agora - timedelta(seconds=60))
+    banco.salvar_tentativa(tentativa(fala, "trocada", rodada="a"), quando=agora - timedelta(seconds=50))
+    banco.desistir("a", Desistencia(1, 1.0, False))
+    banco.diagnosticar("a")
+    assert [palavra["forma"] for palavra in banco.palavras()] == ["word0"]
+
+
+def test_o_banco_de_antes_dos_identificadores_continua_valendo(tmp_path, monkeypatch):
+    caminho = tmp_path / "typelead.db"
+    todas = modulo.MIGRACOES
+    monkeypatch.setattr(modulo, "MIGRACOES", todas[:9])
+    antigo = Banco(caminho)
+    salvar(antigo)
+    antigo._conexao.executescript(
+        """
+        INSERT INTO tentativas (fala_id, rodada, modo, corrigir, texto, acertou, com_ajuda, repeticoes, velocidade,
+                                duracao, criada_em)
+        VALUES (1, 'r', 'oculto', 'enter', 'x', 1, 0, 1, 1, 1, '2026-12-01T00:00:00.000000+00:00'),
+               (1, 'r', 'oculto', 'enter', 'x', 1, 0, 1, 1, 1, '2026-12-01T00:00:01.000000+00:00');
+        """
+    )
+    antigo.fechar()
+    monkeypatch.setattr(modulo, "MIGRACOES", todas)
+    novo = Banco(caminho)
+    # Sem identificador, as antigas não se confundem umas com as outras.
+    assert novo._conexao.execute("SELECT COUNT(*) FROM tentativas WHERE pedido IS NULL").fetchone()[0] == 2
+    assert novo.salvar_tentativa(tentativa(1, "certa"), pedido="p1") == 3
+    novo.fechar()
 
 
 def test_o_caminho_padrao_fica_nos_dados_da_pessoa(monkeypatch, tmp_path):

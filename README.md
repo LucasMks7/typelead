@@ -20,7 +20,7 @@ typelead
 
 A primeira transcrição baixa o modelo: 1,5 GB com placa da NVIDIA ou 500 MB sem. A primeira tradução baixa outro, de 236 MB.
 
-O programa abre a página no navegador: http://localhost:8765. Deixe a janela do terminal aberta enquanto pratica. Se ela for fechada, a página avisa e espera; quando o programa volta, ela se reconecta e salva o que faltou, desde que a aba continue aberta. O servidor só atende este computador e, se você quiser, o seu celular. Para usar outra porta, `typelead --porta 9000`; para não abrir o navegador, `--sem-navegador`.
+O programa abre a página no navegador: http://localhost:8765. Deixe a janela do terminal aberta enquanto pratica. Se ela for fechada, a página avisa e espera; quando o programa volta, ela se reconecta e salva o que faltou. Se a aba for fechada antes disso, o que faltou fica guardado no navegador e é salvo na próxima vez que o typelead for aberto nele. O servidor só atende este computador e, se você quiser, o seu celular. Para usar outra porta, `typelead --porta 9000`; para não abrir o navegador, `--sem-navegador`.
 
 ## Como usar
 
@@ -190,6 +190,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/cartao.js`, `revisao.js` | Um trecho em revisão e a página de revisão |
 | `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão, com o teclado do computador ou do celular |
 | `src/typelead/web/js/opcoes.js` | Na tela estreita, leva as opções para uma folha; no computador, ficam à vista |
+| `src/typelead/web/js/fila.js`, `salvar.js` | O que falta salvar: guardado no aparelho, repetido até o programa responder, sem valer duas vezes |
 | `src/typelead/web/js/toque.js` | O dedo no lugar do mouse: os botões não abrem nem fecham o teclado |
 | `src/typelead/web/js/palavras.js` | A página das palavras erradas |
 | `src/typelead/web/js/correcao.js` | Compara o digitado com a fala, palavra por palavra |

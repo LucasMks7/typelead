@@ -1,6 +1,6 @@
 // A página de revisão: os trechos vencidos, um por vez.
 
-import { enviarJson, insistir, pedir } from "./api.js";
+import { insistir, pedir } from "./api.js";
 import { acaoDaTecla } from "./atalhos.js";
 import { ligarCampo } from "./campo.js";
 import { Cartao } from "./cartao.js";
@@ -8,6 +8,7 @@ import { desenharPalavra, mostrarCursor } from "./desenho.js";
 import "./fechado.js";
 import { Player } from "./player.js";
 import { VELOCIDADES } from "./pratica.js";
+import { fila, recuperada } from "./salvar.js";
 import { tocar } from "./sons.js";
 import { comDedo, manterTeclado, voltarAoDitado } from "./toque.js";
 
@@ -163,13 +164,11 @@ function resolver() {
   }
 }
 
-// Um pedido por vez; com o programa fechado, a fila espera.
-let salvando = Promise.resolve();
+// O último a ser salvo: a fila respeita a ordem.
+let salvando;
 
 function salvar(resultado) {
-  salvando = salvando
-    .then(() => insistir(() => enviarJson("/api/revisao", resultado)))
-    .catch((erro) => avisar(`Isto não foi salvo. ${erro.message}`, true));
+  salvando = fila.enviar("/api/revisao", resultado).catch((erro) => avisar(`Isto não foi salvo. ${erro.message}`, true));
 }
 
 function enter() {
@@ -183,6 +182,8 @@ function enter() {
 // Começo e fim
 
 async function carregar() {
+  // O que já foi respondido, e ainda não estava salvo, não pode voltar na lista.
+  await recuperada;
   ({ trechos, total } = await insistir(() => pedir("/api/revisao")));
   const palavras = trechos.reduce((soma, { palavras: p }) => soma + p.length, 0);
   $("total").textContent = trechos.length;

@@ -10,12 +10,13 @@ import sys
 import urllib.request
 import webbrowser
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi import Path as NoCaminho
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -118,6 +119,24 @@ class ItemRecebido(BaseModel):
 
 
 RODADA = r"^[0-9a-f-]{36}$"
+
+
+@dataclass(frozen=True)
+class Envio:
+    """O que a página diz sobre o próprio pedido, além dos dados."""
+
+    pedido: str | None
+    quando: datetime
+
+
+def _envio(
+    # A mesma chave em um pedido repetido: o que já foi salvo não é salvo de novo.
+    idempotency_key: Annotated[str | None, Header(pattern=RODADA)] = None,
+    # Há quantos segundos a pessoa respondeu. É a espera, e não a hora, porque o relógio
+    # do celular pode não bater com o deste computador. Até dez anos.
+    atraso: Annotated[float, Header(ge=0, le=315_360_000, allow_inf_nan=False)] = 0,
+) -> Envio:
+    return Envio(idempotency_key, datetime.now(timezone.utc) - timedelta(seconds=atraso))
 
 
 class DesistenciaRecebida(BaseModel):
@@ -302,12 +321,12 @@ def criar_app(
             raise HTTPException(404, "Esta fala não está salva.")
 
     @app.put("/api/falas/{numero}/texto", status_code=204)
-    def corrigir_texto(numero: int, recebido: TextoRecebido):
+    def corrigir_texto(numero: int, recebido: TextoRecebido, envio: Annotated[Envio, Depends(_envio)]):
         texto = " ".join(recebido.texto.split())
         if not texto:
             raise HTTPException(422, "O texto da fala não pode ficar vazio.")
         anuladas = [(anulada.posicao, anulada.palavra) for anulada in recebido.anuladas]
-        if not banco.corrigir_texto(numero, texto, anuladas):
+        if not banco.corrigir_texto(numero, texto, anuladas, envio.quando):
             raise HTTPException(404, "Esta fala não está salva.")
 
     @app.post("/api/falas/{numero}/traducao")
@@ -324,10 +343,10 @@ def criar_app(
         return {"traducao": fala["traducao"]}
 
     @app.post("/api/tentativas", status_code=201)
-    def salvar_tentativa(recebida: TentativaRecebida):
+    def salvar_tentativa(recebida: TentativaRecebida, envio: Annotated[Envio, Depends(_envio)]):
         dados = recebida.model_dump()
         dados["itens"] = tuple(Item(**item) for item in dados["itens"])
-        numero = banco.salvar_tentativa(Tentativa(**dados))
+        numero = banco.salvar_tentativa(Tentativa(**dados), envio.pedido, envio.quando)
         if numero is None:
             raise HTTPException(404, "Esta fala não está salva.")
         return {"id": numero, "erros": banco.diagnosticar(recebida.rodada), "resumo": banco.resumo()}
@@ -374,8 +393,8 @@ def criar_app(
         return banco.revisar()
 
     @app.post("/api/revisao", status_code=201)
-    def salvar_revisao(recebida: RevisaoRecebida):
-        vence_em = banco.salvar_revisao(**recebida.model_dump())
+    def salvar_revisao(recebida: RevisaoRecebida, envio: Annotated[Envio, Depends(_envio)]):
+        vence_em = banco.salvar_revisao(**recebida.model_dump(), pedido=envio.pedido, quando=envio.quando)
         if vence_em is None:
             raise HTTPException(404, "Esta fala não está salva.")
         return {"vence_em": vence_em}
