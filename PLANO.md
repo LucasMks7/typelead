@@ -35,7 +35,7 @@ A ideia de digitar junto com vídeos já existe em outros sites. O que este proj
 
 ## Decisões
 
-- **Formato:** programa local que abre no navegador, em `http://localhost`. Não há servidor na internet, conta nem login.
+- **Formato:** programa local que abre no navegador, em `http://localhost`. Não há servidor na internet, conta nem login. O uso pelo celular muda isso em duas etapas (seção Celular).
 - **Servidor:** Python com FastAPI. Guarda os dados, prepara as falas e escolhe lacunas e revisões.
 - **Interface:** HTML, CSS e JavaScript em módulos, sem framework nem etapa de build no começo. A correção letra a letra fica no navegador, porque precisa responder na hora; os testes usam o `node --test`.
 - **Banco:** SQLite, com SQL escrito à mão. É parte do objetivo de currículo.
@@ -99,6 +99,51 @@ A API oficial do YouTube não resolve a legenda: ela só permite baixá-la a que
 
 São regras simples, que podem ser explicadas e testadas. A medida de sucesso é quantas vezes o Lucas discorda do diagnóstico; cada discordância fica salva em `itens.corrigido`.
 
+## Celular
+
+O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O perfil é de uma pessoa só. O celular é Android.
+
+**Um banco só, em vez de dois que se sincronizam.** Os dois aparelhos abrem o mesmo servidor. Com uma cópia em cada um, seria preciso resolver conflitos entre revisões da mesma palavra feitas nos dois.
+
+| Etapa | Onde fica o servidor | O que dá para fazer |
+| --- | --- | --- |
+| 1 | No PC, ligado. O celular chega a ele por uma rede privada (Tailscale, plano gratuito), com HTTPS | Tudo, inclusive abrir um link novo |
+| 2 | Em uma máquina virtual gratuita na nuvem, na mesma rede privada | Praticar e revisar com o PC desligado. Link novo, transcrição e tradução esperam o PC |
+
+- **Por que rede privada:** o programa não fica exposto na internet, e quem entra é o aparelho autorizado. Não é preciso escrever nem proteger uma tela de login.
+- **Por que o PC continua na etapa 2:** há muitos relatos de que o YouTube recusa os pedidos de legenda que saem de servidores. Além disso, o Whisper precisa da placa de vídeo. O PC vira a oficina: busca os pedidos da fila e devolve as falas prontas.
+- **Por que uma máquina virtual:** roda o mesmo Python e o mesmo SQLite. Os serviços gratuitos sem servidor pediriam reescrever o servidor em outra linguagem ou o SQL para outro banco.
+- **HTTPS é obrigatório:** o navegador só libera `crypto.randomUUID`, usado em cada resposta, em página segura ou em `localhost`.
+
+**O que impede o uso no celular hoje** (medido em 28/12/2026, com o Chrome no tamanho de um celular):
+
+| Problema | Correção |
+| --- | --- |
+| O servidor recusa qualquer nome que não seja `localhost`, e qualquer origem HTTPS | Aceitar um nome a mais, dito na configuração; o endereço real fica fora do repositório |
+| O teclado do Android compõe a palavra, e as letras só aparecem nas lacunas depois do espaço | Desenhar durante a composição |
+| Não há botão para corrigir, só o Enter | Botão Conferir, como na Revisão |
+| Tocar em Ouvir abre o teclado, que cobre os controles e o placar | Não mudar o foco no toque; vídeo menor e controles acima do teclado |
+| Um pedido repetido por falha da rede é salvo duas vezes, e um acerto passa a valer por dois | Um identificador por pedido, que o servidor reconhece |
+| A fila do que falta salvar vive na memória da aba, que o celular fecha quando quer | Guardar a fila no aparelho |
+
+**Ainda não verificado:** se o player do YouTube toca a fala com um toque em um celular de verdade. É a primeira coisa a testar, porque o resto depende disso.
+
+## Caderno
+
+As palavras que a pessoa encontra em qualquer lugar e quer aprender. É diferente de Suas palavras, que nasce dos erros nos vídeos.
+
+- **Guardar:** digitando na página do caderno (uma ou várias), tocando em uma palavra da fala durante a prática ou pelo menu Compartilhar do Android. Só a palavra é obrigatória; significado e frase podem ficar para depois. Vale expressão, como "give up on".
+- **Estudar:** fila própria, com três escolhas na Revisão: **Dos vídeos**, **Do caderno** ou **Tudo junto**. Em Tudo junto, a palavra que está nas duas filas aparece uma vez, e a resposta vale para as duas.
+- **O cartão:** se a palavra aparece em uma fala salva, toca o trecho, com a lacuna. Se não, mostra o significado e a frase com a lacuna, e a voz do próprio aparelho lê a palavra.
+- **Significado:** a pessoa escreve ou aceita a sugestão do dicionário offline (sessão 58).
+
+| Tabela | O que guarda |
+| --- | --- |
+| `caderno` | Palavra ou expressão, significado, frase, de onde veio, a fala (se veio de um vídeo) e o estado da revisão |
+| `revisoes_do_caderno` | Cada resposta: a nota, o que foi digitado e quanto ouviu |
+
+A tabela é separada de `cartoes` porque ali a chave é a palavra sem espaços: "give up" viraria "giveup", e as duas filas dividiriam a mesma data.
+
 ## Riscos
 
 | Risco | O que fazer |
@@ -110,6 +155,8 @@ São regras simples, que podem ser explicadas e testadas. A medida de sucesso é
 | Erro 153 do player, por falta do cabeçalho `Referer` | Servir por HTTP, nunca por `file://`. Testado: não ocorre |
 | O player parar fora do ponto exato | Medido: até 9 ms de atraso, sem precisar de margem ([docs/player.md](docs/player.md)) |
 | Legenda fora de sincronia com o áudio | Ajuste de atraso por vídeo |
+| O player não tocar com um toque no celular | Testar antes de tudo, na sessão 81; se falhar, a pessoa toca no próprio vídeo |
+| A máquina gratuita na nuvem sair do ar ou mudar de regra | Cópia diária do banco no PC, que volta a ser o servidor |
 | O projeto crescer demais antes de ser usado | Versão utilizável na sessão 49; o resto só depois de uso real |
 
 ## Cuidados
@@ -118,7 +165,7 @@ São regras simples, que podem ser explicadas e testadas. A medida de sucesso é
 - O repositório nunca leva vídeos, áudios, legendas de terceiros, o banco ou modelos. Os testes usam frases escritas para eles ou material de licença livre.
 - Uso pessoal. O README deve avisar que os Termos de Serviço do YouTube restringem o acesso automatizado e os downloads.
 - O banco fica em `%APPDATA%`, e os modelos e o ambiente virtual, fora do OneDrive.
-- O servidor escuta apenas em `127.0.0.1`.
+- O servidor escuta apenas em `127.0.0.1`. O celular chega pela rede privada, que repassa o pedido.
 - Conferir a licença de toda lista de frequência, dicionário e modelo de tradução antes de adotar.
 
 ## Pronto quando
@@ -131,4 +178,4 @@ São regras simples, que podem ser explicadas e testadas. A medida de sucesso é
 
 ## Depois da v1.0
 
-Repetição em voz alta, explicação com IA opcional, modo de ordenar as palavras, outros idiomas e versão para celular.
+Repetição em voz alta, explicação com IA opcional, modo de ordenar as palavras e outros idiomas.
