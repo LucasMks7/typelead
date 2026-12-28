@@ -944,6 +944,13 @@ progress {
   border-radius: 999px;
 }
 
+/* O texto do botão muda; a largura, não. */
+.conferir {
+  min-width: 8.2rem;
+  min-height: 2.9rem;
+  border-radius: 999px;
+}
+
 .barras {
   display: inline-flex;
   align-items: center;
@@ -1261,6 +1268,14 @@ kbd {
 
   .segmentos span {
     padding: 0.55rem 0.8rem;
+  }
+
+  /* As setas, Ouvir e Conferir em uma linha só. */
+  .controles .ouvir,
+  .controles .conferir {
+    flex: 1 1 7rem;
+    min-width: 0;
+    padding-inline: 0.6rem;
   }
 }
 

@@ -26,6 +26,7 @@ import {
   trechoParaOuvir,
 } from "./pratica.js";
 import { tocar } from "./sons.js";
+import { comDedo, manterTeclado, voltarAoDitado } from "./toque.js";
 
 // No painel da extensão, o vídeo toca na página do YouTube ao lado. Guardado já,
 // porque o endereço perde o "extensao" quando o vídeo abre.
@@ -79,6 +80,7 @@ function avisar(texto, erro = false) {
 }
 
 const falhou = (erro) => avisar(erro.message, true);
+const focarDitado = () => voltarAoDitado($("digitado"));
 
 // Salvar
 
@@ -375,7 +377,7 @@ async function praticar({ falas, origem, posicao, comeco }) {
   mostrarTraducao();
   montarFita();
   atualizar();
-  $("digitado").focus();
+  focarDitado();
 }
 
 /** Sem os pesos, as lacunas ainda funcionam: todas as palavras com a mesma chance. */
@@ -450,7 +452,17 @@ const blocosDaFita = () => [...$("fita").querySelectorAll("button")];
 /** O texto da fala e, se ligada, a faixa de ajuste da palavra escolhida. */
 function atualizarFala() {
   desenharFala();
+  mostrarConferir();
   mostrarAjuste();
+}
+
+const ROTULOS = { conferir: "Conferir", repetir: "Conferir", mostrar: "Ver resposta", avancar: "Próxima" };
+
+/** O botão faz o que o Enter faria, e diz o que é. Com o campo vazio, não há o que conferir. */
+function mostrarConferir() {
+  const passo = respostaAtual().proximoPasso(pratica.mostrada);
+  $("conferir").textContent = passo === "avancar" && pratica.ultima ? "Terminar" : ROTULOS[passo];
+  $("conferir").disabled = passo === "repetir";
 }
 
 /** O texto da fala: escondido, corrigido ou à mostra. */
@@ -504,7 +516,7 @@ let nova = null; // a letra recém-digitada
 
 /** A fala com pontos no lugar das letras escondidas. */
 function desenharLacunas(resposta, mostrada) {
-  const cursor = resposta.cursor($("digitado").selectionStart);
+  const cursor = resposta.cursor(ditado.posicao());
   const vista = resposta.vista(corrigeDigitando());
   const estado = JSON.stringify([resposta.rodada, vista, cursor, mostrada]);
   if (estado === desenhado) return;
@@ -688,7 +700,7 @@ function mostrarErros(resposta) {
 function trocarDiagnostico(erro, tipo) {
   erro.corrigido = tipo;
   salvar(() => enviarJson(`/api/erros/${erro.id}/diagnostico`, { tipo }, "PUT"));
-  if (comMouse) $("digitado").focus();
+  if (comMouse) focarDitado();
 }
 
 // Sequência e fim do vídeo
@@ -726,7 +738,7 @@ function mudar(movimento) {
   traducaoAberta = false;
   mostrarTraducao();
   atualizar();
-  $("digitado").focus();
+  focarDitado();
   ouvir(anterior);
 }
 
@@ -750,6 +762,8 @@ $("arquivo").addEventListener("change", ({ target }) => {
 for (const id of ["voltar", "repetir", "avancar", "mostrar", "traduzir"]) {
   $(id).addEventListener("click", () => ACOES[id]());
 }
+$("conferir").addEventListener("click", () => ACOES.enter());
+manterTeclado("#pratica button, #pratica label, #fita button, #sons");
 for (const opcao of escolhas("velocidade")) {
   opcao.addEventListener("change", () => {
     pratica.definirVelocidade(Number(opcao.value));
@@ -885,7 +899,7 @@ $("ajustar").addEventListener("click", () => {
   ajuste.ligado = !ajuste.ligado;
   ajuste.posicao = null;
   atualizar();
-  if (!ajuste.ligado) $("digitado").focus();
+  if (!ajuste.ligado) focarDitado();
 });
 $("ajuste-pronto").addEventListener("click", () => $("ajustar").click());
 for (const acao of ["mostrar", "esconder", "anular", "desfazer"]) {
@@ -902,11 +916,12 @@ $("buscar-de-novo").addEventListener("click", () => {
   $("legenda").hidePopover();
   abrir(`https://www.youtube.com/watch?v=${video.id}`, true);
 });
-ligarCampo({
+const ditado = ligarCampo({
   campo: $("digitado"),
   fala: $("fala"),
   resposta: () => pratica && respostaAtual(),
   ajustando: () => ajuste.ligado,
+  aoEnter: () => ACOES.enter(),
   aoMudar: (mudanca) => {
     nova = mudanca.nova ?? nova;
     // Nas lacunas, digitar com a resposta à mostra volta aos pontos.
@@ -951,7 +966,7 @@ for (const opcao of escolhas("nivel")) opcao.addEventListener("change", mudarNiv
 for (const nome of ["modo", "nivel", "quando", "velocidade", "entre"]) {
   for (const opcao of escolhas(nome)) {
     // O clique no rótulo só passa o foco à opção depois do "change".
-    opcao.addEventListener("click", () => comMouse && pratica && $("digitado").focus());
+    opcao.addEventListener("click", () => comMouse && pratica && focarDitado());
   }
 }
 
@@ -970,7 +985,7 @@ $("fita").addEventListener("click", ({ target }) => {
 // Clicado com o mouse, o botão devolve o foco ao ditado. Pelo teclado, o foco
 // continua onde está.
 document.addEventListener("click", (evento) => {
-  if (pratica && evento.detail > 0 && evento.target.closest("#pratica button, #fita button, #sons")) $("digitado").focus();
+  if (pratica && evento.detail > 0 && evento.target.closest("#pratica button, #fita button, #sons")) focarDitado();
 });
 
 function onde(alvo) {
@@ -989,8 +1004,10 @@ document.addEventListener("keydown", (evento) => {
   ACOES[acao]();
 });
 
-// Depois de um clique no vídeo, o teclado ficaria preso dentro do player.
+// Depois de um clique no vídeo, o teclado ficaria preso dentro do player. Com o dedo,
+// não há teclado para prender.
 window.addEventListener("blur", () => {
+  if (comDedo()) return;
   setTimeout(() => {
     if (pratica && document.activeElement?.tagName === "IFRAME") {
       document.activeElement.blur();

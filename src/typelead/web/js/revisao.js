@@ -9,6 +9,7 @@ import "./fechado.js";
 import { Player } from "./player.js";
 import { VELOCIDADES } from "./pratica.js";
 import { tocar } from "./sons.js";
+import { comDedo, manterTeclado, voltarAoDitado } from "./toque.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -91,7 +92,7 @@ async function abrir(proximo) {
   $("fala").classList.remove("acertou", "errou");
   desenhar();
   mostrarEstado("");
-  $("digitado").focus();
+  voltarAoDitado($("digitado"));
   try {
     await prepararPlayer(video);
     if (deste === indice) await ouvir();
@@ -102,7 +103,7 @@ async function abrir(proximo) {
 
 function desenhar() {
   const { resposta, resultado } = cartao;
-  const cursor = resposta.cursor($("digitado").selectionStart);
+  const cursor = resposta.cursor(campo.posicao());
   let ordem = 0;
   const partes = resposta.vista().flatMap((palavra) => {
     const desenhada = desenharPalavra(palavra, { mostrada: Boolean(resultado), cursor, itens: resposta.itens, ordem, nova });
@@ -227,7 +228,9 @@ const campo = ligarCampo({
     nova = mudanca.nova ?? nova;
     desenhar();
   },
+  aoEnter: () => enter(),
 });
+manterTeclado("#pratica button, #pratica label");
 
 // O clique em "Começar" também é o que autoriza o navegador a tocar sozinho.
 $("comecar").addEventListener("click", () => {
@@ -242,7 +245,7 @@ $("nao-sei").addEventListener("click", naoSei);
 $("pular").addEventListener("click", () => abrir(indice + 1));
 
 document.addEventListener("click", (evento) => {
-  if (cartao && evento.detail > 0 && evento.target.closest("#pratica button, #pratica label")) $("digitado").focus();
+  if (cartao && evento.detail > 0 && evento.target.closest("#pratica button, #pratica label")) voltarAoDitado($("digitado"));
 });
 
 const ACOES = {
@@ -266,6 +269,7 @@ document.addEventListener("keydown", (evento) => {
 
 // Depois de um clique no vídeo, o teclado ficaria preso dentro do player.
 window.addEventListener("blur", () => {
+  if (comDedo()) return;
   setTimeout(() => {
     if (cartao && document.activeElement?.tagName === "IFRAME") {
       document.activeElement.blur();

@@ -94,6 +94,14 @@ export class Resposta {
     return texto;
   }
 
+  /**
+   * O texto e o cursor depois de uma digitação. `antes`: o texto de antes dela;
+   * `bruto` e `cursor`: como o campo ficou.
+   */
+  receber(antes, bruto, cursor) {
+    return { texto: this.arrumar(bruto), posicao: cursor };
+  }
+
   corrigirTexto() {
     return corrigir(this.#fala, this.#texto, this.#anuladas);
   }

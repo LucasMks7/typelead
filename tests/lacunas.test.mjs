@@ -124,6 +124,52 @@ test("apagar na borda de uma palavra anda, e não junta as duas", () => {
   assert.equal(l.passo("deleteContentForward", null, 2), undefined);
 });
 
+// O teclado do celular muda o campo sem pedir licença: só se vê como ele ficou.
+const receber = (antes, comCursor, fala = "Bring two cups.") => {
+  const l = com(antes, fala);
+  const { texto, posicao } = l.receber(l.texto, comCursor.replace("|", ""), comCursor.indexOf("|"));
+  return `${texto.slice(0, posicao)}|${texto.slice(posicao)}`;
+};
+
+test("celular: as letras chegam uma a uma, no meio e no fim", () => {
+  assert.equal(receber("", "b|"), "b|");
+  assert.equal(receber("bring t", "bring tw|"), "bring tw|");
+  assert.equal(receber("brng two", "bri|ng two"), "bri|ng two");
+  assert.equal(receber("bring", "bringo|"), "bring|");
+});
+
+test("celular: o espaço leva à próxima palavra sem empurrar as outras", () => {
+  assert.equal(receber("bring", "bring |"), "bring |");
+  assert.equal(receber("bring two cups", "bring | two cups"), "bring two| cups");
+  assert.equal(receber("bring two cups", "br |ing two cups"), "bring two| cups");
+  assert.equal(receber("bring two cups", "bring two cups |"), "bring two cups|");
+});
+
+test("celular: a sugestão do teclado chega com o espaço junto", () => {
+  assert.equal(receber("br", "bring |"), "bring |");
+  assert.equal(receber("br two cups", "bring | two cups"), "bring two| cups");
+});
+
+test("celular: apagar no começo da palavra volta à anterior sem juntar as duas", () => {
+  assert.equal(receber("bring two cups", "bring|two cups"), "bring| two cups");
+  assert.equal(receber("bring ", "bring|"), "bring| ");
+  assert.equal(receber("bring tw", "bring t|"), "bring t|");
+});
+
+test("celular: apagar uma palavra inteira deixa as seguintes no lugar", () => {
+  assert.equal(receber("bring two cups", "bring| cups"), "bring|  cups");
+  assert.equal(receber("bring two cups", "|"), "|  ");
+});
+
+test("celular: colar a frase inteira preenche as palavras", () => {
+  assert.equal(receber("", "bring two cups|"), "bring two cups|");
+  assert.equal(receber("", "bring two cups please|"), "bring two cups|");
+});
+
+test("celular: se o teclado troca o que vem depois do cursor, vale o texto como ficou", () => {
+  assert.equal(receber("bring two", "bri|ng too"), "bri|ng too");
+});
+
 test("o Enter segue os mesmos passos do ditado", () => {
   assert.equal(com("").proximoPasso(false), "repetir");
   assert.equal(com("  ").proximoPasso(false), "repetir");

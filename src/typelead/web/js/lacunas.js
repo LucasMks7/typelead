@@ -110,6 +110,38 @@ export class Lacunas extends Resposta {
       .join(" ");
   }
 
+  /**
+   * O texto e o cursor depois de uma digitação, sem que as outras palavras mudem de
+   * lugar: um espaço leva à próxima, e apagar um espaço volta à anterior. É a mesma
+   * regra de `passo`, para quando o teclado não deixa impedir a tecla.
+   */
+  receber(antes, bruto, cursor) {
+    const texto = bruto.replace(/\s/gu, " ");
+    const ateOCursor = texto.slice(0, cursor);
+    const depois = texto.slice(cursor);
+    // Mudou também depois do cursor: não há como saber o que era de quem.
+    if (!antes.endsWith(depois)) return { texto: this.arrumar(texto), posicao: this.arrumar(ateOCursor).length };
+
+    const novas = ateOCursor.split(" ");
+    const partes = antes.split(" ");
+    const origem = antes.slice(0, antes.length - depois.length).split(" ").length - 1;
+    const destino = novas.length - 1;
+    // O fim da palavra em que o cursor estava.
+    const [resto] = depois.split(" ");
+    for (let i = 0; i <= Math.max(origem, destino); i++) {
+      if (i < origem) partes[i] = novas[i] ?? "";
+      else if (i === origem) partes[i] = (novas[i] ?? "") + resto;
+      // Adiante, o que já estava escrito só dá lugar a outra palavra.
+      else partes[i] = novas[i] || (partes[i] ?? "");
+    }
+    const ate = Math.min(destino, this.#ocultas.length - 1);
+    const naPalavra = destino === origem ? novas[destino] : partes[ate];
+    return {
+      texto: this.arrumar(partes.join(" ")),
+      posicao: this.arrumar([...partes.slice(0, ate), naPalavra].join(" ")).length,
+    };
+  }
+
   corrigirTexto() {
     return this.#ocultas.map(({ texto, letras, posicao }, i) => {
       const digitada = this.partes[i];

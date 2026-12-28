@@ -107,7 +107,7 @@
           <div class="quadro">
             <div id="fala" class="fala" aria-live="polite"></div>
             <label class="oculto" for="digitado">O que você ouviu, em inglês</label>
-            <textarea id="digitado" class="digitado" rows="2" lang="en" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Digite o que ouviu"></textarea>
+            <textarea id="digitado" class="digitado" rows="2" lang="en" maxlength="1000" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" enterkeyhint="go" placeholder="Digite o que ouviu"></textarea>
             <p id="traducao" class="traducao" role="status" hidden></p>
           </div>
 
@@ -133,6 +133,7 @@
               <span class="barras" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               Ouvir
             </button>
+            <button id="conferir" type="button" class="conferir" title="Enter">Conferir</button>
             <button id="avancar" type="button" class="icone" aria-label="Próxima fala" title="Próxima fala (↓)">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="contorno" d="m9 5 7 7-7 7" /></svg>
             </button>

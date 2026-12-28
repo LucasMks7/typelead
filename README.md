@@ -26,7 +26,7 @@ O programa abre a página no navegador: http://localhost:8765. Deixe a janela do
 
 1. Cole o link e aperte Enter. Se o vídeo tem legenda em inglês, a prática começa.
 2. Sem legenda, escolha **Transcrever pelo som**: o vídeo toca inteiro, e o programa ouve a aba. Na janela do Chrome, escolha a própria aba e deixe o som marcado. Também dá para abrir um arquivo SRT ou VTT.
-3. Ouça a fala, digite o que entendeu e aperte Enter. O certo fica verde, e o errado, riscado. Conserte e aperte Enter de novo, ou aperte Enter sem mudar nada para ver a resposta.
+3. Ouça a fala, digite o que entendeu e aperte Enter. O certo fica verde, e o errado, riscado. Conserte e aperte Enter de novo, ou aperte Enter sem mudar nada para ver a resposta. O botão **Conferir** faz o mesmo que o Enter.
 
 | Modo | O que aparece |
 | --- | --- |
@@ -67,7 +67,7 @@ O painel acompanha o vídeo da aba. Se o YouTube tocar uma dublagem automática,
 
 ### No celular
 
-O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede privada do [Tailscale](https://tailscale.com/) (grátis para uso pessoal). O computador precisa estar ligado, com o typelead aberto. A tela ainda não foi adaptada ao celular.
+O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede privada do [Tailscale](https://tailscale.com/) (grátis para uso pessoal). O computador precisa estar ligado, com o typelead aberto. Toque na fala para abrir o teclado; tocar em **Ouvir** ou **Conferir** o deixa como está. Falta arrumar a tela para caber com o teclado aberto.
 
 1. Instale o Tailscale no computador e no celular e entre com a mesma conta nos dois.
 2. Na página **DNS** do painel do Tailscale, ligue o **MagicDNS** e o **HTTPS Certificates**. O nome do computador entra em uma lista pública de certificados: se ele tiver o seu nome, troque antes. A lista não dá acesso a nada.
@@ -187,7 +187,8 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/app.js` | A tela de prática |
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |
 | `src/typelead/web/js/cartao.js`, `revisao.js` | Um trecho em revisão e a página de revisão |
-| `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão |
+| `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão, com o teclado do computador ou do celular |
+| `src/typelead/web/js/toque.js` | O dedo no lugar do mouse: os botões não abrem nem fecham o teclado |
 | `src/typelead/web/js/palavras.js` | A página das palavras erradas |
 | `src/typelead/web/js/correcao.js` | Compara o digitado com a fala, palavra por palavra |
 | `src/typelead/web/js/lacunas.js` | As palavras escondidas: a escolha, os pontos e a correção por letra |
