@@ -20,11 +20,12 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi import Path as NoCaminho
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from . import celular, youtube
 from .anki import exportar
 from .banco import Banco, FalhaNoBanco, Item, Tentativa, caminho_padrao
+from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, TERMO_MAXIMO, JaNoCaderno, chave
 from .diagnostico import Desistencia
 from .divisao import dividir
 from .legendas import TAMANHO_MAXIMO as LEGENDA_MAXIMA
@@ -181,6 +182,26 @@ class RevisaoRecebida(BaseModel):
     digitada: str = Field(max_length=200)
     repeticoes: int = Field(ge=0, le=100_000)
     velocidade: float = Field(gt=0, le=2)
+
+
+def _com_letras(termo: str) -> str:
+    if not chave(termo):
+        raise ValueError("Só pontuação não é uma palavra.")
+    return termo
+
+
+class Anotacao(BaseModel):
+    termo: Annotated[str, Field(max_length=TERMO_MAXIMO), AfterValidator(_com_letras)]
+    significado: str = Field(default="", max_length=SIGNIFICADO_MAXIMO)
+    frase: str = Field(default="", max_length=FRASE_MAXIMA)
+
+
+class AnotacoesRecebidas(BaseModel):
+    palavras: list[Anotacao] = Field(min_length=1, max_length=500)
+
+
+class ArquivadaRecebida(BaseModel):
+    arquivada: bool
 
 
 class MarcaRecebida(BaseModel):
@@ -398,6 +419,29 @@ def criar_app(
         if vence_em is None:
             raise HTTPException(404, "Esta fala não está salva.")
         return {"vence_em": vence_em}
+
+    @app.get("/api/caderno")
+    def abrir_caderno():
+        return banco.caderno()
+
+    @app.post("/api/caderno", status_code=201)
+    def guardar_no_caderno(recebidas: AnotacoesRecebidas, envio: Annotated[Envio, Depends(_envio)]):
+        palavras = [(p.termo, p.significado, p.frase) for p in recebidas.palavras]
+        return banco.guardar_no_caderno(palavras, envio.pedido, envio.quando)
+
+    @app.put("/api/caderno/{numero}", status_code=204)
+    def editar_no_caderno(numero: int, recebida: Anotacao):
+        try:
+            existe = banco.editar_no_caderno(numero, recebida.termo, recebida.significado, recebida.frase)
+        except JaNoCaderno as erro:
+            raise HTTPException(409, str(erro)) from erro
+        if not existe:
+            raise HTTPException(404, "Esta palavra não está no caderno.")
+
+    @app.put("/api/caderno/{numero}/arquivada", status_code=204)
+    def arquivar_no_caderno(numero: int, recebida: ArquivadaRecebida):
+        if not banco.arquivar_no_caderno(numero, recebida.arquivada):
+            raise HTTPException(404, "Esta palavra não está no caderno.")
 
     @app.post("/api/legendas")
     async def abrir_legenda(request: Request):

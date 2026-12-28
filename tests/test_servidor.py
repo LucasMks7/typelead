@@ -98,7 +98,7 @@ def test_recusa_formulario_de_outro_site_mesmo_sem_origem(cliente):
 # Instalar no celular
 
 
-@pytest.mark.parametrize("pagina", ["/", "/palavras.html", "/revisao.html"])
+@pytest.mark.parametrize("pagina", ["/", "/palavras.html", "/caderno.html", "/revisao.html"])
 def test_as_paginas_podem_ser_instaladas_e_encolhem_com_o_teclado(cliente, pagina):
     texto = cliente.get(pagina).text
     assert '<link rel="manifest" href="manifest.json" />' in texto
@@ -553,6 +553,42 @@ def test_nivel_desconhecido_e_recusado(cliente):
 def test_lista_de_palavras_comeca_vazia(cliente):
     assert cliente.get("/api/palavras").json() == []
     assert cliente.get("/palavras.html").status_code == 200
+
+
+# Caderno
+
+
+def test_caderno_do_comeco_ao_arquivo(cliente):
+    assert cliente.get("/api/caderno").json() == []
+    guardar = {"palavras": [{"termo": "give up on", "significado": "desistir de"}, {"termo": "kettle"}]}
+    resposta = cliente.post("/api/caderno", json=guardar)
+    assert (resposta.status_code, resposta.json()["novas"]) == (201, ["give up on", "kettle"])
+    desistir, chaleira = cliente.get("/api/caderno").json()
+    assert (desistir["significado"], chaleira["significado"], chaleira["arquivada"]) == ("desistir de", "", False)
+
+    caminho = f"/api/caderno/{chaleira['id']}"
+    assert cliente.put(caminho, json={"termo": "kettle", "significado": "chaleira"}).status_code == 204
+    assert cliente.put(f"{caminho}/arquivada", json={"arquivada": True}).status_code == 204
+    chaleira = cliente.get("/api/caderno").json()[1]
+    assert (chaleira["significado"], chaleira["arquivada"]) == ("chaleira", True)
+
+
+def test_editar_para_uma_palavra_que_ja_esta_no_caderno(cliente):
+    cliente.post("/api/caderno", json={"palavras": [{"termo": "kettle"}, {"termo": "teapot"}]})
+    numero = cliente.get("/api/caderno").json()[1]["id"]
+    resposta = cliente.put(f"/api/caderno/{numero}", json={"termo": "Kettle"})
+    assert (resposta.status_code, resposta.json()["detail"]) == (409, "“Kettle” já está no caderno.")
+
+
+def test_o_que_nao_esta_no_caderno(cliente):
+    assert cliente.put("/api/caderno/9", json={"termo": "x"}).status_code == 404
+    assert cliente.put("/api/caderno/9/arquivada", json={"arquivada": True}).status_code == 404
+
+
+@pytest.mark.parametrize("palavras", [[], [{"termo": ""}], [{"termo": " ... "}], [{"termo": "a" * 201}], [{"significado": "x"}]])
+def test_anotacao_malformada(cliente, palavras):
+    assert cliente.post("/api/caderno", json={"palavras": palavras}).status_code == 422
+    assert cliente.get("/api/caderno").json() == []
 
 
 # Pedidos repetidos e atrasados

@@ -415,6 +415,91 @@ svg .corte {
   color: inherit;
 }
 
+/* Caderno */
+
+.anotar {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.anotar.novo {
+  margin-bottom: 2rem;
+  padding: 1.25rem;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--painel);
+}
+
+.anotar p {
+  margin: 0;
+}
+
+.anotar label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--tinta-fraca);
+  font-size: 0.95rem;
+}
+
+.anotar :is(input, textarea) {
+  width: 100%;
+  min-height: 2.75rem;
+  font-size: 1rem;
+  color: var(--tinta);
+  background: var(--fundo);
+}
+
+.anotar textarea {
+  /* Cresce com o texto. */
+  field-sizing: content;
+  max-height: 40vh;
+  resize: vertical;
+}
+
+.anotar #palavras {
+  font: 500 1.2rem / 1.5 var(--letras);
+}
+
+.anotar .pe {
+  margin-top: -0.5rem;
+}
+
+.de-uma {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.anotar .acoes {
+  align-items: center;
+}
+
+.estado {
+  color: var(--tinta-fraca);
+}
+
+.errado {
+  color: var(--erro);
+}
+
+.errado:empty {
+  display: none;
+}
+
+.termo {
+  font: 600 1.35rem var(--letras);
+  overflow-wrap: anywhere;
+}
+
+.verbete > :is(.acoes, .anotar) {
+  grid-column: 1 / -1;
+}
+
+.verbete > .acoes {
+  margin-top: 0.35rem;
+}
+
 /* Início */
 
 .inicio {

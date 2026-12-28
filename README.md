@@ -102,6 +102,12 @@ A página **Suas palavras** lista o que você errou, com a fala de onde veio. Um
 
 Digitação não entra na lista. O que você deixou em branco e consertou sem ouvir de novo também não, nem uma palavra muito comum deixada em branco. No modo Lacunas, escolha se quer esconder mais palavras comuns, de uso médio ou raras: nada é certo, só mais provável.
 
+### Caderno
+
+O que você encontra em inglês em qualquer lugar e quer aprender. Escreva a palavra ou expressão e, se quiser, o significado e a frase em que apareceu. Para guardar várias de uma vez, escreva uma por linha; o significado pode ir junto: `kettle = chaleira`.
+
+"Give up!" e "give up" contam como a mesma. Guardar de novo não repete: o significado e a frase novos se somam aos que já estavam. **Arquivar** tira a palavra do estudo sem apagá-la. A revisão do caderno ainda não foi feita.
+
 ### Revisão
 
 A palavra errada volta a partir do dia seguinte, no trecho de vídeo em que você a errou, com o resto da fala à mostra. Palavras do mesmo trecho vêm juntas, para uma não entregar a outra. Uma letra errada ganha uma segunda chance.
@@ -163,6 +169,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | Parte | O que faz |
 | --- | --- |
 | `src/typelead/servidor.py` | Servidor local: a interface e a API, e quem pode entrar |
+| `src/typelead/caderno.py` | O caderno: quando duas palavras são a mesma e como somar o que já estava anotado |
 | `src/typelead/celular.py` | O nome deste computador no Tailscale, por onde o celular entra |
 | `src/typelead/banco.py` | Guarda vídeos, falas e tentativas no SQLite |
 | `src/typelead/diagnostico.py` | Por que cada palavra foi errada |
@@ -188,6 +195,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/app.js` | A tela de prática |
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |
 | `src/typelead/web/js/cartao.js`, `revisao.js` | Um trecho em revisão e a página de revisão |
+| `src/typelead/web/js/caderno.js`, `anotacoes.js` | A página do caderno e a leitura do que foi escrito nela |
 | `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão, com o teclado do computador ou do celular |
 | `src/typelead/web/js/opcoes.js` | Na tela estreita, leva as opções para uma folha; no computador, ficam à vista |
 | `src/typelead/web/js/fila.js`, `salvar.js` | O que falta salvar: guardado no aparelho, repetido até o programa responder, sem valer duas vezes |

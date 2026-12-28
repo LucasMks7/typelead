@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import revisao
 from .alinhamento import normalizar
+from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, JaNoCaderno, chave, juntar, limpar
 from .diagnostico import Desistencia, Erro, Passo, diagnosticar
 from .legendas import Fala, Palavra
 from .palavras import COMUM_DEMAIS, SABIDA, frequencia, situacao
@@ -157,6 +158,25 @@ MIGRACOES = (
     ALTER TABLE revisoes ADD COLUMN pedido TEXT;
     CREATE UNIQUE INDEX tentativas_do_pedido ON tentativas (pedido);
     CREATE UNIQUE INDEX revisoes_do_pedido ON revisoes (pedido);
+    """,
+    """
+    -- O que a pessoa anotou para aprender, venha de onde vier. É separado das palavras
+    -- erradas nos vídeos, que saem de itens.
+    CREATE TABLE caderno (
+        id INTEGER PRIMARY KEY,
+        termo TEXT NOT NULL,
+        -- O termo sem maiúsculas nem pontuação nas pontas. Os espaços ficam: "give up"
+        -- é uma expressão, e não a palavra "giveup".
+        chave TEXT NOT NULL UNIQUE,
+        significado TEXT NOT NULL,
+        -- Uma por linha.
+        frase TEXT NOT NULL,
+        criada_em TEXT NOT NULL,
+        -- Fora do estudo, mas não apagada.
+        arquivada_em TEXT,
+        -- O pedido que a guardou: repetido, ela continua sendo nova para a pessoa.
+        pedido TEXT
+    );
     """,
 )
 
@@ -728,6 +748,85 @@ class Banco:
                 (forma, estado, vence_em, agora),
             )
         return vence_em
+
+    # Caderno
+
+    def caderno(self) -> list[dict]:
+        """Da anotação mais nova à mais antiga; as guardadas juntas, na ordem em que foram escritas."""
+        with self._usar() as conexao:
+            linhas = conexao.execute(
+                """
+                SELECT id, termo, significado, frase, criada_em, arquivada_em IS NOT NULL AS arquivada
+                FROM caderno ORDER BY criada_em DESC, id
+                """
+            ).fetchall()
+        return [dict(linha) | {"arquivada": bool(linha["arquivada"])} for linha in linhas]
+
+    def guardar_no_caderno(
+        self, palavras: Iterable[tuple[str, str, str]], pedido: str | None = None, quando: datetime | None = None
+    ) -> dict[str, list[str]]:
+        """Cada uma é (termo, significado, frase). Devolve o que aconteceu com cada termo.
+
+        A que já estava não é trocada: o significado e a frase novos se somam aos dela
+        ("somadas"); sem nada de novo, é só "repetidas". `pedido` e `quando`: como em
+        `salvar_tentativa`.
+        """
+        feito = {"novas": [], "voltaram": [], "somadas": [], "repetidas": []}
+        criadas_agora = set()
+        criada_em = _hora(quando)
+        with self._usar() as conexao:
+            for termo, significado, frase in palavras:
+                antiga = conexao.execute("SELECT * FROM caderno WHERE chave = ?", (chave(termo),)).fetchone()
+                if antiga is None:
+                    numero = conexao.execute(
+                        """
+                        INSERT INTO caderno (termo, chave, significado, frase, criada_em, pedido)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (limpar(termo), chave(termo), significado.strip(), frase.strip(), criada_em, pedido),
+                    ).lastrowid
+                    criadas_agora.add(numero)
+                    feito["novas"].append(limpar(termo))
+                    continue
+                if pedido and antiga["pedido"] == pedido and antiga["id"] not in criadas_agora:
+                    if antiga["termo"] not in feito["novas"]:
+                        feito["novas"].append(antiga["termo"])
+                    continue
+                antes = (antiga["significado"], antiga["frase"])
+                depois = (
+                    juntar(antiga["significado"], significado, "; ", SIGNIFICADO_MAXIMO),
+                    juntar(antiga["frase"], frase, "\n", FRASE_MAXIMA),
+                )
+                conexao.execute(
+                    "UPDATE caderno SET significado = ?, frase = ?, arquivada_em = NULL WHERE id = ?",
+                    (*depois, antiga["id"]),
+                )
+                como = "voltaram" if antiga["arquivada_em"] else "somadas" if depois != antes else "repetidas"
+                feito[como].append(antiga["termo"])
+        return feito
+
+    def editar_no_caderno(self, numero: int, termo: str, significado: str, frase: str) -> bool:
+        """Devolve se a anotação existe. Levanta JaNoCaderno se o termo novo é o de outra."""
+        with self._usar() as conexao:
+            if conexao.execute("SELECT 1 FROM caderno WHERE chave = ? AND id <> ?", (chave(termo), numero)).fetchone():
+                raise JaNoCaderno(f"“{limpar(termo)}” já está no caderno.")
+            return (
+                conexao.execute(
+                    "UPDATE caderno SET termo = ?, chave = ?, significado = ?, frase = ? WHERE id = ?",
+                    (limpar(termo), chave(termo), significado.strip(), frase.strip(), numero),
+                ).rowcount
+                > 0
+            )
+
+    def arquivar_no_caderno(self, numero: int, arquivada: bool) -> bool:
+        """Devolve se a anotação existe."""
+        with self._usar() as conexao:
+            return (
+                conexao.execute(
+                    "UPDATE caderno SET arquivada_em = ? WHERE id = ?", (_agora() if arquivada else None, numero)
+                ).rowcount
+                > 0
+            )
 
     # Diagnóstico
 

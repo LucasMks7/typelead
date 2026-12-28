@@ -11,12 +11,12 @@ const noComputador = location.hostname === "localhost";
 const explicacao = criar("p");
 if (noComputador) {
   explicacao.append(
-    criar("b", "O typelead está fechado. Suas respostas ficam guardadas."),
+    criar("b", "O typelead está fechado. O que você fizer fica guardado."),
     criar("span", " Abra-o de novo no PowerShell e deixe a janela aberta. Esta página se reconecta sozinha."),
   );
 } else {
   explicacao.append(
-    criar("b", "Sem contato com o computador. Suas respostas ficam guardadas aqui."),
+    criar("b", "Sem contato com o computador. O que você fizer fica guardado aqui."),
     criar("span", " Ele precisa estar ligado, com o typelead aberto, e o Tailscale, ligado neste celular. Esta página se reconecta sozinha."),
   );
 }

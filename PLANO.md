@@ -129,7 +129,7 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 | A fila do que falta salvar vivia na memória da aba, que o celular fecha quando quer | Feito: o pedido é escrito no aparelho antes de sair, com a hora da resposta, e só é apagado quando o servidor confirma |
 | Com o PC desligado, o pedido ficava pendurado, sem aviso | Feito: limite de espera; o pedido demorado só é abandonado se o programa parar de dar sinal |
 
-**Ainda não verificado:** se o player do YouTube toca a fala com um toque em um celular de verdade. É a primeira coisa a testar, porque o resto depende disso.
+**Verificado em um celular de verdade (28/12/2026):** o player do YouTube toca a fala com um toque, com o áudio em inglês, e tudo funciona também no 4G.
 
 ## Caderno
 
@@ -142,7 +142,7 @@ As palavras que a pessoa encontra em qualquer lugar e quer aprender. É diferent
 
 | Tabela | O que guarda |
 | --- | --- |
-| `caderno` | Palavra ou expressão, significado, frase, de onde veio, a fala (se veio de um vídeo) e o estado da revisão |
+| `caderno` | Palavra ou expressão, significado, frases e se foi arquivada. A fala de onde veio e o estado da revisão entram com as sessões que os usam |
 | `revisoes_do_caderno` | Cada resposta: a nota, o que foi digitado e quanto ouviu |
 
 A tabela é separada de `cartoes` porque ali a chave é a palavra sem espaços: "give up" viraria "giveup", e as duas filas dividiriam a mesma data.
@@ -158,7 +158,7 @@ A tabela é separada de `cartoes` porque ali a chave é a palavra sem espaços: 
 | Erro 153 do player, por falta do cabeçalho `Referer` | Servir por HTTP, nunca por `file://`. Testado: não ocorre |
 | O player parar fora do ponto exato | Medido: até 9 ms de atraso, sem precisar de margem ([docs/player.md](docs/player.md)) |
 | Legenda fora de sincronia com o áudio | Ajuste de atraso por vídeo |
-| O player não tocar com um toque no celular | Testar antes de tudo, na sessão 81; se falhar, a pessoa toca no próprio vídeo |
+| O player não tocar com um toque no celular | Testado: toca |
 | A máquina gratuita na nuvem sair do ar ou mudar de regra | Cópia diária do banco no PC, que volta a ser o servidor |
 | O projeto crescer demais antes de ser usado | Versão utilizável na sessão 49; o resto só depois de uso real |
 

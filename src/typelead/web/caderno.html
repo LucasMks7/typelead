@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#eff3f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c1113" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="manifest.json" />
+    <title>Caderno — typelead</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1214'/%3E%3Crect x='5' y='21' width='14' height='4' rx='2' fill='%23ffd84d'/%3E%3Ccircle cx='23' cy='23' r='2' fill='%23ffd84d'/%3E%3Ccircle cx='28' cy='23' r='2' fill='%23ffd84d'/%3E%3C/svg%3E" />
+    <link rel="preload" href="fontes/red-hat-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="estilo.css" />
+    <script type="module" src="js/caderno.js"></script>
+  </head>
+  <body data-tela="palavras">
+    <header class="topo">
+      <a class="marca" href="/" aria-label="typelead, início"><span>type</span><span class="escrita">lead</span></a>
+    </header>
+
+    <main>
+      <section class="estante">
+        <h1>Caderno</h1>
+        <p id="resumo" class="chamada">Carregando…</p>
+
+        <form id="anotar" class="anotar novo">
+          <label>
+            Palavra ou expressão em inglês
+            <textarea id="palavras" rows="1" lang="en" maxlength="50000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ex.: give up on" aria-describedby="dica"></textarea>
+          </label>
+          <p id="dica" class="pe">Várias de uma vez: uma por linha. O significado pode ir junto: kettle = chaleira.</p>
+          <div id="de-uma" class="de-uma" hidden>
+            <label>
+              Significado, se quiser
+              <input id="significado" maxlength="500" autocomplete="off" />
+            </label>
+            <label>
+              Frase em que apareceu, se quiser
+              <textarea id="frase" rows="1" lang="en" maxlength="2000" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false"></textarea>
+            </label>
+          </div>
+          <div class="acoes">
+            <button id="guardar" class="principal" title="Ctrl+Enter">Guardar</button>
+            <p id="estado" class="estado" role="status"></p>
+          </div>
+        </form>
+
+        <div id="com-palavras" hidden>
+          <div class="barra">
+            <fieldset class="segmentos">
+              <legend>Mostrar</legend>
+              <label><input type="radio" name="filtro" value="estudar" checked /><span>Para aprender</span></label>
+              <label><input type="radio" name="filtro" value="arquivadas" /><span>Arquivadas</span></label>
+            </fieldset>
+          </div>
+          <p id="vazio" class="chamada" hidden></p>
+          <ul id="lista" class="verbetes"></ul>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
