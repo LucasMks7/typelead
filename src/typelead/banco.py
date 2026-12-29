@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import revisao
 from .alinhamento import normalizar
-from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, JaNoCaderno, chave, juntar, limpar
+from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, Anotacao, JaNoCaderno, chave, juntar, limpar
 from .diagnostico import Desistencia, Erro, Passo, diagnosticar
 from .legendas import Fala, Palavra
 from .palavras import COMUM_DEMAIS, SABIDA, frequencia, situacao
@@ -177,6 +177,12 @@ MIGRACOES = (
         -- O pedido que a guardou: repetido, ela continua sendo nova para a pessoa.
         pedido TEXT
     );
+    """,
+    """
+    -- A fala de onde a anotação veio, e as palavras como foram ditas nela. O termo pode
+    -- ser editado para "give up"; na fala, continua sendo "gave up".
+    ALTER TABLE caderno ADD COLUMN fala_id INTEGER REFERENCES falas (id);
+    ALTER TABLE caderno ADD COLUMN trecho TEXT;
     """,
 )
 
@@ -756,37 +762,42 @@ class Banco:
         with self._usar() as conexao:
             linhas = conexao.execute(
                 """
-                SELECT id, termo, significado, frase, criada_em, arquivada_em IS NOT NULL AS arquivada
+                SELECT id, termo, significado, frase, fala_id, trecho, criada_em,
+                       arquivada_em IS NOT NULL AS arquivada
                 FROM caderno ORDER BY criada_em DESC, id
                 """
             ).fetchall()
         return [dict(linha) | {"arquivada": bool(linha["arquivada"])} for linha in linhas]
 
     def guardar_no_caderno(
-        self, palavras: Iterable[tuple[str, str, str]], pedido: str | None = None, quando: datetime | None = None
+        self, palavras: Iterable[Anotacao], pedido: str | None = None, quando: datetime | None = None
     ) -> dict[str, list[str]]:
-        """Cada uma é (termo, significado, frase). Devolve o que aconteceu com cada termo.
+        """Devolve o que aconteceu com cada termo.
 
         A que já estava não é trocada: o significado e a frase novos se somam aos dela
-        ("somadas"); sem nada de novo, é só "repetidas". `pedido` e `quando`: como em
-        `salvar_tentativa`.
+        ("somadas"); sem nada de novo, é só "repetidas". A fala de origem é a primeira.
+        `pedido` e `quando`: como em `salvar_tentativa`.
         """
         feito = {"novas": [], "voltaram": [], "somadas": [], "repetidas": []}
         criadas_agora = set()
         criada_em = _hora(quando)
         with self._usar() as conexao:
-            for termo, significado, frase in palavras:
+            for nova in palavras:
+                termo = limpar(nova.termo)
+                # Sem a fala, a palavra ainda vale.
+                existe = conexao.execute("SELECT 1 FROM falas WHERE id = ?", (nova.fala_id,)).fetchone()
+                origem = (nova.fala_id, termo) if existe else (None, None)
                 antiga = conexao.execute("SELECT * FROM caderno WHERE chave = ?", (chave(termo),)).fetchone()
                 if antiga is None:
                     numero = conexao.execute(
                         """
-                        INSERT INTO caderno (termo, chave, significado, frase, criada_em, pedido)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO caderno (termo, chave, significado, frase, criada_em, pedido, fala_id, trecho)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (limpar(termo), chave(termo), significado.strip(), frase.strip(), criada_em, pedido),
+                        (termo, chave(termo), nova.significado.strip(), nova.frase.strip(), criada_em, pedido, *origem),
                     ).lastrowid
                     criadas_agora.add(numero)
-                    feito["novas"].append(limpar(termo))
+                    feito["novas"].append(termo)
                     continue
                 if pedido and antiga["pedido"] == pedido and antiga["id"] not in criadas_agora:
                     if antiga["termo"] not in feito["novas"]:
@@ -794,12 +805,17 @@ class Banco:
                     continue
                 antes = (antiga["significado"], antiga["frase"])
                 depois = (
-                    juntar(antiga["significado"], significado, "; ", SIGNIFICADO_MAXIMO),
-                    juntar(antiga["frase"], frase, "\n", FRASE_MAXIMA),
+                    juntar(antiga["significado"], nova.significado, "; ", SIGNIFICADO_MAXIMO),
+                    juntar(antiga["frase"], nova.frase, "\n", FRASE_MAXIMA),
                 )
+                if antiga["fala_id"] is not None:
+                    origem = (antiga["fala_id"], antiga["trecho"])
                 conexao.execute(
-                    "UPDATE caderno SET significado = ?, frase = ?, arquivada_em = NULL WHERE id = ?",
-                    (*depois, antiga["id"]),
+                    """
+                    UPDATE caderno SET significado = ?, frase = ?, fala_id = ?, trecho = ?, arquivada_em = NULL
+                    WHERE id = ?
+                    """,
+                    (*depois, *origem, antiga["id"]),
                 )
                 como = "voltaram" if antiga["arquivada_em"] else "somadas" if depois != antes else "repetidas"
                 feito[como].append(antiga["termo"])

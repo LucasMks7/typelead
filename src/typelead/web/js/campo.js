@@ -13,9 +13,10 @@ const QUEBRAS = new Set(["insertLineBreak", "insertParagraph"]);
 /**
  * `resposta`: devolve a resposta atual, se houver. `aoMudar({ digitando, nova })`:
  * redesenhar; `nova` é a letra recém-digitada, se foi só uma. `aoEnter`: o Enter do
- * teclado do celular, quando ele não chega como tecla.
+ * teclado do celular, quando ele não chega como tecla. `escolhendo(alvo)`: tocar ali
+ * escolhe a palavra, em vez de levar o cursor até ela.
  */
-export function ligarCampo({ campo, fala, resposta, aoMudar, aoEnter = () => {}, ajustando = () => false }) {
+export function ligarCampo({ campo, fala, resposta, aoMudar, aoEnter = () => {}, escolhendo = () => false }) {
   let antes = ""; // o texto antes da digitação em curso
   let compondo = false;
   let cursor = 0; // durante a composição, onde ele estaria no texto já arrumado
@@ -93,8 +94,7 @@ export function ligarCampo({ campo, fala, resposta, aoMudar, aoEnter = () => {},
   });
 
   fala.addEventListener("click", ({ target }) => {
-    // Ajustando as palavras, o clique escolhe a palavra, não o lugar de digitar.
-    if (!(resposta() instanceof Lacunas) || ajustando()) return;
+    if (!(resposta() instanceof Lacunas) || escolhendo(target)) return;
     const palavra = target.closest("[data-oculta]");
     // Quem fechou o teclado pelo "voltar" do Android deixou o foco aqui, e focar de
     // novo não o reabriria.

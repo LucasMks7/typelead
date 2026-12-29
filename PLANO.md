@@ -124,6 +124,7 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 | O teclado do Android compõe a palavra, e as letras só apareciam nas lacunas depois do espaço | Feito: a fala é desenhada durante a composição, e o campo só é arrumado no fim dela |
 | Não havia botão para corrigir, só o Enter | Feito: botão Conferir, que muda para Ver resposta e Próxima |
 | Tocar em Ouvir abria o teclado | Feito: com o dedo, os botões não mudam o foco |
+| Com o teclado aberto, tocar em uma palavra o fechava, sem levar o cursor | Feito: a fala também não muda o foco |
 | O teclado aberto cobria os controles e o placar | Feito: o teclado encolhe a página, e ela mostra só o vídeo, a fala e os botões do momento; o resto fica em Opções |
 | Um pedido repetido por falha da rede era salvo duas vezes, e um acerto passava a valer por dois | Feito: um identificador por pedido (`Idempotency-Key`), com índice único no banco |
 | A fila do que falta salvar vivia na memória da aba, que o celular fecha quando quer | Feito: o pedido é escrito no aparelho antes de sair, com a hora da resposta, e só é apagado quando o servidor confirma |
@@ -136,13 +137,15 @@ O mesmo perfil no PC e no celular: progresso, palavras, caderno e revisão. O pe
 As palavras que a pessoa encontra em qualquer lugar e quer aprender. É diferente de Suas palavras, que nasce dos erros nos vídeos.
 
 - **Guardar:** digitando na página do caderno (uma ou várias), tocando em uma palavra da fala durante a prática ou pelo menu Compartilhar do Android. Só a palavra é obrigatória; significado e frase podem ficar para depois. Vale expressão, como "give up on".
+- **A fala de origem:** o termo pode ser editado para "give up", e a fala continua dizendo "gave up". Por isso o trecho original fica guardado ao lado: é ele que diz onde abrir a lacuna. É o texto, e não a posição da palavra, porque a legenda ainda pode ser corrigida.
+- **Compartilhar só preenche.** O endereço que recebe o que veio de outro aplicativo não salva nada: qualquer site poderia levar a pessoa até ele.
 - **Estudar:** fila própria, com três escolhas na Revisão: **Dos vídeos**, **Do caderno** ou **Tudo junto**. Em Tudo junto, a palavra que está nas duas filas aparece uma vez, e a resposta vale para as duas.
 - **O cartão:** se a palavra aparece em uma fala salva, toca o trecho, com a lacuna. Se não, mostra o significado e a frase com a lacuna, e a voz do próprio aparelho lê a palavra.
 - **Significado:** a pessoa escreve ou aceita a sugestão do dicionário offline (sessão 58).
 
 | Tabela | O que guarda |
 | --- | --- |
-| `caderno` | Palavra ou expressão, significado, frases e se foi arquivada. A fala de onde veio e o estado da revisão entram com as sessões que os usam |
+| `caderno` | Palavra ou expressão, significado, frases, se foi arquivada, a fala de onde veio e as palavras como foram ditas nela. O estado da revisão entra com a sessão que o usa |
 | `revisoes_do_caderno` | Cada resposta: a nota, o que foi digitado e quanto ouviu |
 
 A tabela é separada de `cartoes` porque ali a chave é a palavra sem espaços: "give up" viraria "giveup", e as duas filas dividiriam a mesma data.

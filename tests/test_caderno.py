@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from typelead.banco import Banco
-from typelead.caderno import JaNoCaderno, chave, juntar, limpar
+from typelead.caderno import Anotacao, JaNoCaderno, chave, juntar, limpar
+from typelead.legendas import Fala
 
 
 @pytest.fixture
@@ -13,9 +14,9 @@ def banco():
     banco.fechar()
 
 
-def guardar(banco, *termos, significado="", frase="", **envio):
+def guardar(banco, *termos, significado="", frase="", fala_id=None, **envio):
     """Só o que aconteceu, sem as listas vazias."""
-    feito = banco.guardar_no_caderno([(termo, significado, frase) for termo in termos], **envio)
+    feito = banco.guardar_no_caderno([Anotacao(termo, significado, frase, fala_id) for termo in termos], **envio)
     return {como: quais for como, quais in feito.items() if quais}
 
 
@@ -83,6 +84,41 @@ def test_o_pedido_repetido_conta_a_mesma_historia(banco):
     assert guardar(banco, "kettle", "Kettle", significado="chaleira", pedido="p1") == {"novas": ["kettle"]}
     assert guardar(banco, "kettle", pedido="p2") == {"repetidas": ["kettle"]}
     assert len(banco.caderno()) == 1
+
+
+def salvar_falas(banco, *textos):
+    falas = [Fala(2 * i, 2 * i + 1, texto, ()) for i, texto in enumerate(textos)]
+    banco.salvar_video("aaaaaaaaaaa", "Título", "Canal", 60, True, "autor", falas)
+    return [fala["id"] for fala in banco.abrir_video("aaaaaaaaaaa")["falas"]]
+
+
+def origem(banco):
+    (linha,) = banco.caderno()
+    return linha["fala_id"], linha["trecho"]
+
+
+def test_guardada_da_pratica_lembra_a_fala_e_as_palavras_dela(banco):
+    fala, _ = salvar_falas(banco, "He gave up on me.", "Never.")
+    guardar(banco, "gave up,", frase="He gave up on me.", fala_id=fala)
+    assert origem(banco) == (fala, "gave up")
+    # A pessoa troca pela forma do dicionário; na fala, continua como foi dita.
+    banco.editar_no_caderno(banco.caderno()[0]["id"], "give up", "desistir", "")
+    assert (banco.caderno()[0]["termo"], *origem(banco)) == ("give up", fala, "gave up")
+
+
+def test_a_fala_de_origem_e_a_primeira(banco):
+    primeira, segunda = salvar_falas(banco, "The kettle.", "A kettle!")
+    guardar(banco, "kettle", significado="chaleira")
+    assert origem(banco) == (None, None)
+    assert guardar(banco, "kettle", frase="The kettle.", fala_id=primeira) == {"somadas": ["kettle"]}
+    guardar(banco, "Kettle", frase="A kettle!", fala_id=segunda)
+    assert origem(banco) == (primeira, "kettle")
+    assert banco.caderno()[0]["frase"] == "The kettle.\nA kettle!"
+
+
+def test_sem_a_fala_no_banco_a_palavra_ainda_e_guardada(banco):
+    assert guardar(banco, "kettle", fala_id=99) == {"novas": ["kettle"]}
+    assert origem(banco) == (None, None)
 
 
 def test_editar(banco):

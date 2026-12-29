@@ -1619,6 +1619,15 @@ kbd {
       font-size: 0.95rem;
     }
 
+    /* A faixa do caderno fica no lugar do que a fala já disse. */
+    .anotacao {
+      margin-block: 0.35rem;
+    }
+
+    .anotacao:not([hidden]) ~ :is(.placar, .motivos) {
+      display: none;
+    }
+
     .pratica {
       padding-bottom: 0.35rem;
     }
@@ -1799,6 +1808,33 @@ kbd {
 #ajuste-qual {
   flex-basis: 100%;
   text-align: center;
+}
+
+/* Guardar no caderno: a palavra à vista que se toca, o trecho escolhido e a faixa. */
+.fala:not(.ajustando) .a-mostra,
+.fala.a-vista:not(.ajustando) [data-posicao] {
+  cursor: pointer;
+}
+
+.fala .anotada {
+  border-radius: 0.3rem;
+  outline: 2px solid var(--destaque);
+  outline-offset: 0.15rem;
+}
+
+.anotacao {
+  flex-wrap: nowrap;
+}
+
+#anotacao-qual {
+  min-width: 0;
+  color: var(--tinta-fraca);
+  line-height: 1.35;
+}
+
+#anotacao-qual b {
+  color: var(--tinta);
+  overflow-wrap: anywhere;
 }
 
 /* Corrigir a legenda: o texto da fala para editar. */

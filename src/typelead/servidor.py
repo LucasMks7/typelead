@@ -25,7 +25,8 @@ from pydantic import AfterValidator, BaseModel, Field
 from . import celular, youtube
 from .anki import exportar
 from .banco import Banco, FalhaNoBanco, Item, Tentativa, caminho_padrao
-from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, TERMO_MAXIMO, JaNoCaderno, chave
+from .caderno import FRASE_MAXIMA, SIGNIFICADO_MAXIMO, TERMO_MAXIMO, Anotacao, JaNoCaderno, chave
+from .compartilhado import destino
 from .diagnostico import Desistencia
 from .divisao import dividir
 from .legendas import TAMANHO_MAXIMO as LEGENDA_MAXIMA
@@ -190,14 +191,18 @@ def _com_letras(termo: str) -> str:
     return termo
 
 
-class Anotacao(BaseModel):
+class AnotacaoRecebida(BaseModel):
     termo: Annotated[str, Field(max_length=TERMO_MAXIMO), AfterValidator(_com_letras)]
     significado: str = Field(default="", max_length=SIGNIFICADO_MAXIMO)
     frase: str = Field(default="", max_length=FRASE_MAXIMA)
 
 
+class AnotacaoNova(AnotacaoRecebida):
+    fala_id: int | None = None
+
+
 class AnotacoesRecebidas(BaseModel):
-    palavras: list[Anotacao] = Field(min_length=1, max_length=500)
+    palavras: list[AnotacaoNova] = Field(min_length=1, max_length=500)
 
 
 class ArquivadaRecebida(BaseModel):
@@ -426,11 +431,11 @@ def criar_app(
 
     @app.post("/api/caderno", status_code=201)
     def guardar_no_caderno(recebidas: AnotacoesRecebidas, envio: Annotated[Envio, Depends(_envio)]):
-        palavras = [(p.termo, p.significado, p.frase) for p in recebidas.palavras]
+        palavras = [Anotacao(**palavra.model_dump()) for palavra in recebidas.palavras]
         return banco.guardar_no_caderno(palavras, envio.pedido, envio.quando)
 
     @app.put("/api/caderno/{numero}", status_code=204)
-    def editar_no_caderno(numero: int, recebida: Anotacao):
+    def editar_no_caderno(numero: int, recebida: AnotacaoRecebida):
         try:
             existe = banco.editar_no_caderno(numero, recebida.termo, recebida.significado, recebida.frase)
         except JaNoCaderno as erro:
@@ -442,6 +447,11 @@ def criar_app(
     def arquivar_no_caderno(numero: int, recebida: ArquivadaRecebida):
         if not banco.arquivar_no_caderno(numero, recebida.arquivada):
             raise HTTPException(404, "Esta palavra não está no caderno.")
+
+    @app.get("/compartilhar")
+    def receber_compartilhado(titulo: str = "", texto: str = "", link: str = ""):
+        """Para onde o menu Compartilhar do Android traz a pessoa (web/manifest.json)."""
+        return RedirectResponse(destino(titulo, texto, link), status_code=303)
 
     @app.post("/api/legendas")
     async def abrir_legenda(request: Request):

@@ -1,5 +1,6 @@
 // A tela: abre o vídeo, consegue o texto e conduz a prática.
 
+import { contar, impedimento, textoDoTrecho, tocarNaPalavra } from "./anotacoes.js";
 import { ErroDaApi, SemServidor, ateVoltar, enviarJson, insistir, pedir, transcrever } from "./api.js";
 import { PlayerDoArquivo, ehDoComputador, identificar, tituloDoArquivo } from "./arquivo.js";
 import { acaoDaTecla } from "./atalhos.js";
@@ -53,6 +54,9 @@ const MODOS = {
     new Lacunas(fala.texto, escolherOcultas(separar(fala.texto).map(({ texto }) => pesos.get(texto) ?? 1)), anuladasDe(fala)),
   livre: (fala) => new Resposta(fala.texto, anuladasDe(fala)),
 };
+
+// As palavras da fala que a pessoa já pode ver.
+const A_VISTA = "#fala.a-vista [data-posicao], #fala .a-mostra";
 
 const $ = (id) => document.getElementById(id);
 
@@ -451,11 +455,14 @@ function atualizar() {
 
 const blocosDaFita = () => [...$("fita").querySelectorAll("button")];
 
-/** O texto da fala e, se ligada, a faixa de ajuste da palavra escolhida. */
+/** O texto da fala e a faixa da palavra escolhida, para ajustar ou para o caderno. */
 function atualizarFala() {
   desenharFala();
+  // Vista a resposta, tocar em uma palavra já não entrega nada.
+  $("fala").classList.toggle("a-vista", pratica.mostrada || respostaAtual().acertou);
   mostrarConferir();
   mostrarAjuste();
+  mostrarAnotacao();
 }
 
 const ROTULOS = { conferir: "Conferir", repetir: "Conferir", mostrar: "Ver resposta", avancar: "Próxima" };
@@ -768,7 +775,8 @@ for (const id of ["voltar", "repetir", "avancar", "mostrar", "traduzir"]) {
   $(id).addEventListener("click", () => ACOES[id]());
 }
 $("conferir").addEventListener("click", () => ACOES.enter());
-manterTeclado("#pratica button, #pratica label, #fita button, #sons");
+// A fala também: com o foco, a tela muda, e o dedo terminaria o toque em outro lugar.
+manterTeclado("#pratica button, #pratica label, #fita button, #sons, #fala");
 for (const opcao of escolhas("velocidade")) {
   opcao.addEventListener("change", () => {
     pratica.definirVelocidade(Number(opcao.value));
@@ -807,6 +815,7 @@ function salvarTexto() {
     legenda_errada: false,
     traducao: null,
   });
+  anotacao.fala = undefined;
   // As palavras mudaram: as respostas desta fala recomeçam, com o texto já visto.
   for (const doModo of Object.values(respostas)) doModo[indice] = undefined;
   respostaAtual().mostrou();
@@ -900,6 +909,62 @@ function ajustar(acao) {
   atualizar();
 }
 
+// Guardar no caderno: tocar em uma palavra que já está à vista a escolhe, e tocar em
+// outra leva o trecho até ela. Na que ainda está escondida, o toque leva o cursor.
+const anotacao = { fala: undefined, trecho: null, dito: "" };
+
+const palavrasDoTrecho = ([de, ate]) =>
+  [...$("fala").querySelectorAll("[data-posicao]")].filter(({ dataset }) => dataset.posicao >= de && dataset.posicao <= ate);
+
+/** A faixa diz as palavras do trecho: nenhuma delas pode estar escondida. */
+function estaAVista(trecho) {
+  const palavras = palavrasDoTrecho(trecho);
+  return palavras.length > 0 && palavras.every((palavra) => palavra.matches(A_VISTA));
+}
+
+function mostrarAnotacao() {
+  if (anotacao.fala !== pratica.fala) Object.assign(anotacao, { fala: pratica.fala, trecho: null, dito: "" });
+  // Voltar aos pontos esconde o que estava escolhido.
+  if (anotacao.trecho && !estaAVista(anotacao.trecho)) anotacao.trecho = null;
+  if (ajuste.ligado) Object.assign(anotacao, { trecho: null, dito: "" });
+  const { trecho, dito } = anotacao;
+  for (const marcada of $("fala").querySelectorAll(".anotada")) marcada.classList.remove("anotada");
+  if (trecho) for (const palavra of palavrasDoTrecho(trecho)) palavra.classList.add("anotada");
+  $("anotacao").hidden = !trecho && !dito;
+  $("anotacao-guardar").hidden = !trecho;
+  if (trecho) {
+    const mais = trecho[0] === trecho[1] ? " Para uma expressão, toque também na última palavra." : "";
+    $("anotacao-qual").replaceChildren(criar("b", textoDoTrecho(pratica.fala.texto, trecho), { lang: "en" }), mais);
+  } else $("anotacao-qual").textContent = dito;
+}
+
+async function anotar() {
+  const { fala, trecho } = anotacao;
+  const palavras = [{ termo: textoDoTrecho(fala.texto, trecho), significado: "", frase: fala.texto, fala_id: fala.id }];
+  const dizer = (dito) => {
+    Object.assign(anotacao, { trecho: null, dito });
+    mostrarAnotacao();
+  };
+  const motivo = impedimento(palavras);
+  if (motivo) return dizer(motivo);
+  dizer("Guardando…");
+  let dito;
+  try {
+    dito = contar(await fila.enviar("/api/caderno", { palavras }));
+  } catch (erro) {
+    dito = `A palavra não foi guardada. ${erro.message}`;
+    if (anotacao.fala !== fala) avisar(dito, true);
+  }
+  // A pessoa pode já estar em outra fala ou com outra palavra escolhida.
+  if (pratica && anotacao.fala === fala && !anotacao.trecho) dizer(dito);
+}
+
+$("anotacao-guardar").addEventListener("click", anotar);
+$("anotacao-fechar").addEventListener("click", () => {
+  Object.assign(anotacao, { trecho: null, dito: "" });
+  mostrarAnotacao();
+});
+
 $("ajustar").addEventListener("click", () => {
   ajuste.ligado = !ajuste.ligado;
   ajuste.posicao = null;
@@ -911,11 +976,21 @@ for (const acao of ["mostrar", "esconder", "anular", "desfazer"]) {
   $(`ajuste-${acao}`).addEventListener("click", () => ajustar(acao));
 }
 $("fala").addEventListener("click", ({ target }) => {
-  if (!ajuste.ligado) return;
-  const palavra = target.closest("[data-posicao]");
+  const palavra = target.closest(ajuste.ligado ? "[data-posicao]" : A_VISTA);
   if (!palavra) return;
-  ajuste.posicao = Number(palavra.dataset.posicao);
-  mostrarAjuste();
+  const posicao = Number(palavra.dataset.posicao);
+  if (ajuste.ligado) {
+    ajuste.posicao = posicao;
+    mostrarAjuste();
+    return;
+  }
+  let trecho = tocarNaPalavra(anotacao.trecho, posicao);
+  // Entre uma palavra e outra pode haver uma escondida: o trecho recomeça nesta.
+  if (trecho && !estaAVista(trecho)) trecho = [posicao, posicao];
+  Object.assign(anotacao, { trecho, dito: "" });
+  mostrarAnotacao();
+  // O Enter continua levando à próxima fala.
+  focarDitado();
 });
 $("buscar-de-novo").addEventListener("click", () => {
   $("legenda").hidePopover();
@@ -925,7 +1000,7 @@ const ditado = ligarCampo({
   campo: $("digitado"),
   fala: $("fala"),
   resposta: () => pratica && respostaAtual(),
-  ajustando: () => ajuste.ligado,
+  escolhendo: (alvo) => ajuste.ligado || Boolean(alvo.closest(A_VISTA)),
   aoEnter: () => ACOES.enter(),
   aoMudar: (mudanca) => {
     nova = mudanca.nova ?? nova;

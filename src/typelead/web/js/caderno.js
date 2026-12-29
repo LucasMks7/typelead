@@ -1,7 +1,7 @@
 // A página do caderno: guardar, editar e arquivar.
 
 import { insistir, pedir } from "./api.js";
-import { contar, impedimento, lerPalavras, partir } from "./anotacoes.js";
+import { contar, impedimento, lerCompartilhado, lerPalavras, partir } from "./anotacoes.js";
 import { criar } from "./desenho.js";
 import "./fechado.js";
 import { fila, recuperada } from "./salvar.js";
@@ -29,9 +29,23 @@ function dizer(texto, erro = false) {
 function aoEscrever() {
   const palavras = lerPalavras($("palavras").value);
   // Um significado e uma frase servem a uma palavra, não a uma lista. Sem nenhuma, os
-  // campos só afastariam as que já estão no caderno.
-  $("de-uma").hidden = palavras.length !== 1;
+  // campos só afastariam as que já estão no caderno, a não ser que tenham algo escrito.
+  const vazios = !$("significado").value && !$("frase").value;
+  $("de-uma").hidden = palavras.length > 1 || (palavras.length === 0 && vazios);
   $("guardar").textContent = palavras.length > 1 ? `Guardar ${palavras.length} palavras` : "Guardar";
+}
+
+/** O que o menu Compartilhar do Android trouxe (compartilhado.py). */
+function receberCompartilhado() {
+  const texto = new URLSearchParams(location.search).get("texto");
+  if (texto === null) return;
+  // Recarregar a página não deve preencher de novo o que já foi guardado.
+  history.replaceState(null, "", location.pathname);
+  const { palavras, frase } = lerCompartilhado(texto);
+  $("palavras").value = palavras;
+  $("frase").value = frase;
+  if (frase) dizer("Qual palavra ou expressão desta frase você quer aprender?");
+  else if (!palavras) dizer("Não veio nenhum texto. Selecione a palavra, e não só o link, e compartilhe de novo.", true);
 }
 
 async function guardar(evento) {
@@ -187,6 +201,7 @@ $("palavras").addEventListener("keydown", (evento) => {
   $("anotar").requestSubmit();
 });
 for (const opcao of document.querySelectorAll('input[name="filtro"]')) opcao.addEventListener("change", mostrar);
+receberCompartilhado();
 aoEscrever();
 if (!comDedo()) $("palavras").focus();
 carregar().catch((erro) => dizer(erro.message, true));

@@ -232,7 +232,7 @@ const campo = ligarCampo({
   },
   aoEnter: () => enter(),
 });
-manterTeclado("#pratica button, #pratica label");
+manterTeclado("#pratica button, #pratica label, #fala");
 
 // O clique em "Começar" também é o que autoriza o navegador a tocar sozinho.
 $("comecar").addEventListener("click", () => {

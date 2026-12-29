@@ -119,6 +119,18 @@ def test_o_manifesto_aponta_para_icones_que_existem_no_tamanho_dito(cliente):
         assert f"{largura}x{altura}" == icone["sizes"]
 
 
+def test_o_menu_compartilhar_leva_a_uma_pagina_que_existe(cliente):
+    alvo = cliente.get("/manifest.json").json()["share_target"]
+    assert alvo["method"] == "GET"
+    enviar = {alvo["params"]["title"]: "Um vídeo", alvo["params"]["text"]: "https://youtu.be/dQw4w9WgXcQ?t=42"}
+    resposta = cliente.get(alvo["action"], params=enviar, follow_redirects=False)
+    assert (resposta.status_code, resposta.headers["location"]) == (303, "/?v=dQw4w9WgXcQ&t=42")
+    resposta = cliente.get(alvo["action"], params={alvo["params"]["text"]: "give up on"})
+    assert (resposta.status_code, resposta.url.path) == (200, "/caderno.html")
+    # Abrir o endereço não guarda nada: outro site também pode levar a pessoa até ele.
+    assert cliente.get("/api/caderno").json() == []
+
+
 # O celular, pelo Tailscale
 
 NO_CELULAR = "computador.tail1234.ts.net"
@@ -571,6 +583,16 @@ def test_caderno_do_comeco_ao_arquivo(cliente):
     assert cliente.put(f"{caminho}/arquivada", json={"arquivada": True}).status_code == 204
     chaleira = cliente.get("/api/caderno").json()[1]
     assert (chaleira["significado"], chaleira["arquivada"]) == ("chaleira", True)
+
+
+def test_guardar_uma_palavra_da_fala(cliente):
+    falas = [{"inicio": 0, "fim": 1, "texto": "He gave up."}]
+    video = {"titulo": "T", "canal": "C", "origem": "arquivo", "falas": falas}
+    fala = cliente.put("/api/videos/aaaaaaaaaaa/falas", json=video).json()["falas"][0]["id"]
+    palavra = {"termo": "gave up", "significado": "", "frase": "He gave up.", "fala_id": fala}
+    assert cliente.post("/api/caderno", json={"palavras": [palavra]}).status_code == 201
+    (guardada,) = cliente.get("/api/caderno").json()
+    assert (guardada["fala_id"], guardada["trecho"], guardada["frase"]) == (fala, "gave up", "He gave up.")
 
 
 def test_editar_para_uma_palavra_que_ja_esta_no_caderno(cliente):

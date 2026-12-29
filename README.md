@@ -76,6 +76,8 @@ O celular abre o typelead do seu computador, com o mesmo progresso, por uma rede
 5. Abra o endereço no Chrome do celular, com o Tailscale ligado.
 6. Para abrir como um app, sem a barra de endereço: menu **⋮** do Chrome, **Adicionar à tela inicial**.
 
+Instalado assim, o typelead também entra no menu **Compartilhar** do Android. Um link do YouTube abre a prática. Uma palavra selecionada em outro aplicativo vai para o caderno, já preenchida; de uma frase inteira, você diz qual é a palavra. Nada é guardado antes de tocar em **Guardar**. Se o typelead foi instalado antes de ter essa função, remova da tela inicial e adicione de novo.
+
 O typelead não tem login: quem entra é quem está na sua rede do Tailscale. Por isso ele só aceita esse nome e recusa o que vem do Funnel, o recurso que abriria o computador à internet. Se o contato cair no meio da prática, a página avisa, espera e salva o que faltou, desde que continue aberta.
 
 ### Para manter o ritmo
@@ -105,6 +107,8 @@ Digitação não entra na lista. O que você deixou em branco e consertou sem ou
 ### Caderno
 
 O que você encontra em inglês em qualquer lugar e quer aprender. Escreva a palavra ou expressão e, se quiser, o significado e a frase em que apareceu. Para guardar várias de uma vez, escreva uma por linha; o significado pode ir junto: `kettle = chaleira`.
+
+Praticando, toque em uma palavra da fala que já esteja à vista e em **Guardar**: a fala vai junto, como exemplo. Para uma expressão, como "gave up on", toque na primeira e na última palavra. Em uma palavra ainda escondida, o toque só leva o cursor até ela.
 
 "Give up!" e "give up" contam como a mesma. Guardar de novo não repete: o significado e a frase novos se somam aos que já estavam. **Arquivar** tira a palavra do estudo sem apagá-la. A revisão do caderno ainda não foi feita.
 
@@ -170,6 +174,7 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | --- | --- |
 | `src/typelead/servidor.py` | Servidor local: a interface e a API, e quem pode entrar |
 | `src/typelead/caderno.py` | O caderno: quando duas palavras são a mesma e como somar o que já estava anotado |
+| `src/typelead/compartilhado.py` | O que chega pelo menu Compartilhar do Android: um vídeo ou algo para o caderno |
 | `src/typelead/celular.py` | O nome deste computador no Tailscale, por onde o celular entra |
 | `src/typelead/banco.py` | Guarda vídeos, falas e tentativas no SQLite |
 | `src/typelead/diagnostico.py` | Por que cada palavra foi errada |
@@ -195,11 +200,11 @@ Os testes em JavaScript precisam do Node 22 ou mais novo e não instalam nada.
 | `src/typelead/web/js/app.js` | A tela de prática |
 | `src/typelead/web/js/inicio.js`, `desenho.js`, `sons.js` | A página inicial, as palavras na tela e os sons de acerto e erro |
 | `src/typelead/web/js/cartao.js`, `revisao.js` | Um trecho em revisão e a página de revisão |
-| `src/typelead/web/js/caderno.js`, `anotacoes.js` | A página do caderno e a leitura do que foi escrito nela |
+| `src/typelead/web/js/caderno.js`, `anotacoes.js` | A página do caderno, a leitura do que foi escrito nela e a escolha de um trecho da fala |
 | `src/typelead/web/js/campo.js` | O campo em que se digita, na prática e na revisão, com o teclado do computador ou do celular |
 | `src/typelead/web/js/opcoes.js` | Na tela estreita, leva as opções para uma folha; no computador, ficam à vista |
 | `src/typelead/web/js/fila.js`, `salvar.js` | O que falta salvar: guardado no aparelho, repetido até o programa responder, sem valer duas vezes |
-| `src/typelead/web/js/toque.js` | O dedo no lugar do mouse: os botões não abrem nem fecham o teclado |
+| `src/typelead/web/js/toque.js` | O dedo no lugar do mouse: os botões e as palavras não abrem nem fecham o teclado sem querer |
 | `src/typelead/web/js/palavras.js` | A página das palavras erradas |
 | `src/typelead/web/js/correcao.js` | Compara o digitado com a fala, palavra por palavra |
 | `src/typelead/web/js/lacunas.js` | As palavras escondidas: a escolha, os pontos e a correção por letra |

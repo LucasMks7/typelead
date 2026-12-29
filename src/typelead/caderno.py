@@ -1,11 +1,22 @@
 """As palavras e expressões que a pessoa encontra em qualquer lugar e quer aprender."""
 
+from dataclasses import dataclass
+
 TERMO_MAXIMO = 200
 SIGNIFICADO_MAXIMO = 500
 FRASE_MAXIMA = 2000
 
 # O que vem grudado quando a palavra é copiada de um texto.
 PONTAS = " .,;:!?…\"“”()[]"
+
+
+@dataclass(frozen=True)
+class Anotacao:
+    termo: str
+    significado: str = ""
+    frase: str = ""
+    # A fala de onde veio, quando foi guardada durante a prática.
+    fala_id: int | None = None
 
 
 class JaNoCaderno(ValueError):

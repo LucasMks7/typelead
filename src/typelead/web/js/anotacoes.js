@@ -1,8 +1,12 @@
-// O caderno, sem navegador: ler o que a pessoa escreveu e achar a palavra na frase.
+// O caderno, sem navegador: ler o que a pessoa escreveu, achar a palavra na frase e
+// escolher um trecho da fala.
+
+import { separar } from "./correcao.js";
 
 // Os mesmos limites de caderno.py.
 export const TERMO_MAXIMO = 200;
 export const SIGNIFICADO_MAXIMO = 500;
+export const FRASE_MAXIMA = 2000;
 export const PALAVRAS_POR_VEZ = 500;
 
 // "- kettle", "• kettle", "1. kettle": o começo de uma lista colada.
@@ -24,6 +28,52 @@ export function lerPalavras(texto) {
       };
     })
     .filter(({ termo }) => /[\p{L}\p{N}]/u.test(termo));
+}
+
+// Mais que isto em uma linha costuma ser uma frase, e não uma expressão.
+const PALAVRAS_DA_EXPRESSAO = 5;
+
+/**
+ * O que veio pelo menu Compartilhar, separado para os campos do caderno. Uma palavra,
+ * uma expressão ou uma lista delas vai para as palavras; um texto maior é a frase em
+ * que a palavra apareceu, e a pessoa ainda diz qual é.
+ */
+export function lerCompartilhado(texto) {
+  // O Chrome põe entre aspas o trecho selecionado em uma página.
+  const linhas = texto
+    .trim()
+    .replace(/^["“”]+|["“”]+$/g, "")
+    .split("\n")
+    .map((linha) => linha.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+  if (linhas.every((linha) => linha.split(" ").length <= PALAVRAS_DA_EXPRESSAO)) {
+    return { palavras: linhas.join("\n"), frase: "" };
+  }
+  return { palavras: "", frase: linhas.join(" ").slice(0, FRASE_MAXIMA) };
+}
+
+/**
+ * O trecho da fala depois de um toque em uma palavra: a primeira e a última, pela
+ * posição, ou null. Um toque escolhe a palavra; outro, fora dela, leva o trecho até lá,
+ * como em "give up on"; dentro de um trecho, recomeça; na única escolhida, desfaz.
+ */
+export function tocarNaPalavra(trecho, posicao) {
+  if (!trecho) return [posicao, posicao];
+  const [de, ate] = trecho;
+  if (posicao < de || posicao > ate) return [Math.min(de, posicao), Math.max(ate, posicao)];
+  return de === ate ? null : [posicao, posicao];
+}
+
+// As mesmas de PONTAS, em caderno.py.
+const PONTAS = /^[\s.,;:!?…"“”()[\]]+|[\s.,;:!?…"“”()[\]]+$/g;
+
+/** As palavras do trecho, como estão na fala, sem a pontuação das pontas. */
+export function textoDoTrecho(fala, [de, ate]) {
+  return separar(fala)
+    .slice(de, ate + 1)
+    .map(({ texto, colada }, i) => (i === 0 || colada ? texto : ` ${texto}`))
+    .join("")
+    .replace(PONTAS, "");
 }
 
 /** O que impede de guardar, em uma frase, ou nada. */
